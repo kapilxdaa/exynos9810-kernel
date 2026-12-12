@@ -83,6 +83,7 @@ jobs:
         with:
           name: Exynos9810-SUSFS-${{ env.APOLLO_DEVICE }}-${{ github.run_number }}
           path: |
+            Apollo/Out/CI/boot-*.img
             Apollo/Out/CI/Image-*
             Apollo/Out/CI/dtb-*.img
           if-no-files-found: error
