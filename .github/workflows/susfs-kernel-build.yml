@@ -61,7 +61,7 @@ jobs:
           path: compiler/clang-20.0.0-r547379
           key: exynos9810-clang-r547379-v1
 
-      - name: Download Google Google Clang 20.0.0-r547379
+      - name: Download Google Clang 20.0.0-r547379
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p compiler/clang-20.0.0-r547379
