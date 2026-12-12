@@ -979,7 +979,7 @@ diff --git a/fs/proc/base.c b/fs/proc/base.c
  	pathname = d_path(path, tmp, PAGE_SIZE);
  	len = PTR_ERR(pathname);
  	if (IS_ERR(pathname))
-@@ -2233,6 +2251,10 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
+@@ -2233,5 +2251,9 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
  				vma = vma->vm_next) {
  			if (!vma->vm_file)
  				continue;
@@ -1213,7 +1213,7 @@ diff --git a/fs/proc/task_mmu.c b/fs/proc/task_mmu.c
  	if (!rollup_mode) {
  		arch_show_smap(m, vma);
  		show_smap_vma_flags(m, vma);
-@@ -1588,14 +1630,25 @@ static ssize_t pagemap_read(struct file *file, char __user *buf,
+@@ -1588,13 +1630,24 @@ static ssize_t pagemap_read(struct file *file, char __user *buf,
  	while (count && (start_vaddr < end_vaddr)) {
  		int len;
  		unsigned long end;
@@ -1424,7 +1424,7 @@ diff --git a/fs/proc_namespace.c b/fs/proc_namespace.c
  static int mounts_open_common(struct inode *inode, struct file *file,
  			      int (*show)(struct seq_file *, struct vfsmount *))
  {
-@@ -303,16 +468,34 @@ static int mounts_release(struct inode *inode, struct file *file)
+@@ -303,15 +468,33 @@ static int mounts_release(struct inode *inode, struct file *file)
  
  static int mounts_open(struct inode *inode, struct file *file)
  {
@@ -1826,7 +1826,7 @@ diff --git a/kernel/kallsyms.c b/kernel/kallsyms.c
  #ifdef CONFIG_SEC_DUMP_SUMMARY
  #include <linux/sec_debug.h>
  #endif
-@@ -679,8 +682,37 @@ static int s_show(struct seq_file *m, void *p)
+@@ -679,7 +682,36 @@ static int s_show(struct seq_file *m, void *p)
  		seq_printf(m, "%pK %c %s\t[%s]\n", (void *)iter->value,
  			   type, iter->name, iter->module_name);
  	} else
