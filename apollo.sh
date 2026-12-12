@@ -471,17 +471,24 @@ PACK_BOOT_IMG()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Building Boot.img for $CR_VARIANT"
-	# Copy Ramdisk
-	cp -rf $CR_RAMDISK/* $CR_AIK
-	# Move Compiled kernel and dtb to A.I.K Folder
-	mv $CR_KERNEL $CR_AIK/split_img/boot.img-zImage
-	mv $CR_DTB $CR_AIK/split_img/boot.img-dtb
-	# Create boot.img
-	$CR_AIK/repackimg.sh
-	if [ ! -e $CR_AIK/image-new.img ]; then
-        exit 0;
-        echo "Boot Image Failed to pack"
-        echo " Abort "
+	# Validate the kernel, DTB, and bundled device ramdisk before packing.
+	if [ ! -s "$CR_KERNEL" ] || [ ! -s "$CR_DTB" ] || [ ! -s "$CR_RAMDISK/ramdisk/init" ] || [ ! -s "$CR_RAMDISK/split_img/boot.img-base" ]; then
+		echo "ERROR: Kernel, DTB, or SM-G965F-compatible ramdisk inputs are missing"
+		exit 1
+	fi
+	# Copy the bundled ramdisk and image metadata into Android Image Kitchen.
+	cp -rf "$CR_RAMDISK"/* "$CR_AIK"
+	# Move compiled kernel and DTB into the image workspace.
+	mv "$CR_KERNEL" "$CR_AIK/split_img/boot.img-zImage"
+	mv "$CR_DTB" "$CR_AIK/split_img/boot.img-dtb"
+	# Create boot.img and fail the CI job if repacking fails.
+	if ! "$CR_AIK/repackimg.sh"; then
+		echo "ERROR: Android Image Kitchen failed to repack boot.img"
+		exit 1
+	fi
+	if [ ! -s "$CR_AIK/image-new.img" ]; then
+		echo "ERROR: Boot image output is missing or empty"
+		exit 1
 	fi
 	# Remove red warning at boot
 	echo -n "SEANDROIDENFORCE" >> $CR_AIK/image-new.img
@@ -563,9 +570,14 @@ BUILD()
 	BUILD_DTB
 	if [ "${APOLLO_CI:-0}" = "1" ]; then
 		mkdir -p "$CR_OUT/CI"
+		# Preserve the raw outputs for diagnostics, then build a complete boot image.
 		cp -f "$CR_KERNEL" "$CR_OUT/CI/Image-$CR_VARIANT"
 		cp -f "$CR_DTB" "$CR_OUT/CI/dtb-$CR_VARIANT.img"
-		echo "CI kernel artifacts staged in $CR_OUT/CI"
+		rm -f "$CR_OUT/$CR_IMAGE_NAME.img"
+		PACK_BOOT_IMG
+		test -s "$CR_OUT/$CR_IMAGE_NAME.img" || { echo "ERROR: boot.img was not generated"; exit 1; }
+		cp -f "$CR_OUT/$CR_IMAGE_NAME.img" "$CR_OUT/CI/boot-$CR_VARIANT.img"
+		echo "CI boot image and raw kernel artifacts staged in $CR_OUT/CI"
 	elif [ "$CR_MKZIP" = "y" ]; then # Allow Zip Package for mass compile only
 		echo " Start Build ZIP Process "
 		PACK_KERNEL_ZIP
