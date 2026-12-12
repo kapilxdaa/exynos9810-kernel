@@ -43,7 +43,7 @@ CR_DEFCONFIG=$CR_DIR/arch/$CR_ARCH/configs
 CR_VERSION=V1.16
 CR_NAME=DS-ACK
 # Thread count
-CR_JOBS=$(nproc --all)
+CR_JOBS=${APOLLO_JOBS:-$(nproc --all)}
 # Target Android version
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
@@ -561,12 +561,17 @@ BUILD()
 	BUILD_OPTIONS
 	BUILD_ZIMAGE
 	BUILD_DTB
-	if [ "$CR_MKZIP" = "y" ]; then # Allow Zip Package for mass compile only
-	echo " Start Build ZIP Process "
-	PACK_KERNEL_ZIP
+	if [ "${APOLLO_CI:-0}" = "1" ]; then
+		mkdir -p "$CR_OUT/CI"
+		cp -f "$CR_KERNEL" "$CR_OUT/CI/Image-$CR_VARIANT"
+		cp -f "$CR_DTB" "$CR_OUT/CI/dtb-$CR_VARIANT.img"
+		echo "CI kernel artifacts staged in $CR_OUT/CI"
+	elif [ "$CR_MKZIP" = "y" ]; then # Allow Zip Package for mass compile only
+		echo " Start Build ZIP Process "
+		PACK_KERNEL_ZIP
 	else
-	PACK_BOOT_IMG
-	BUILD_OUT
+		PACK_BOOT_IMG
+		BUILD_OUT
 	fi
 }
 
@@ -760,6 +765,22 @@ if [ "$CR_TARGET" = "6" ]; then # Final kernel build
 	echo "----------------------------------------------"
 fi
 }
+
+# Non-interactive GitHub Actions build mode
+if [ "${APOLLO_CI:-0}" = "1" ]; then
+	case "${APOLLO_DEVICE:-star2lte}" in
+		starlte) CR_TARGET=1 ;;
+		star2lte) CR_TARGET=2 ;;
+		crownlte) CR_TARGET=3 ;;
+		*) echo "Unsupported APOLLO_DEVICE"; exit 2 ;;
+	esac
+	CR_COMPILER=3
+	CR_SELINUX=2
+	CR_KSU=y
+	CR_CLEAN=n
+	BUILD
+	exit $?
+fi
 
 # Main Menu
 clear
