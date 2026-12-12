@@ -54,19 +54,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential cpio flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 unzip wget xz-utils zip zstd
 
-      - name: Restore Clang 18 toolchain cache
+      - name: Restore Google Clang 20.0.0-r547379 toolchain cache
         id: clang-cache
         uses: actions/cache@v4
         with:
-          path: compiler/clang-18.0.1-r522817
-          key: exynos9810-clang-r522817-v1
+          path: compiler/clang-20.0.0-r547379
+          key: exynos9810-clang-r547379-v1
 
-      - name: Download Google Clang 18
+      - name: Download Google Google Clang 20.0.0-r547379
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p compiler/clang-18.0.1-r522817
-          curl -fL --retry 3 'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r522817/clang-r522817.tar.gz' | tar -xz -C compiler/clang-18.0.1-r522817
-          test -x compiler/clang-18.0.1-r522817/bin/clang
+          mkdir -p compiler/clang-20.0.0-r547379
+          curl -fL --retry 3 'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz' | tar -xzf - -C compiler/clang-20.0.0-r547379
+          test -x compiler/clang-20.0.0-r547379/bin/clang
 
       - name: Verify KernelSU-Next pin and SUSFS patches
         run: |
