@@ -768,6 +768,7 @@ fi
 
 # Non-interactive GitHub Actions build mode
 if [ "${APOLLO_CI:-0}" = "1" ]; then
+	CR_TC=$CR_DIR/compiler
 	case "${APOLLO_DEVICE:-star2lte}" in
 		starlte) CR_TARGET=1 ;;
 		star2lte) CR_TARGET=2 ;;
