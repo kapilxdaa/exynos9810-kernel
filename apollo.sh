@@ -56,6 +56,7 @@ export CONFIG_KSU_MANUAL_HOOK=y
 CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
 CR_KSU_TAG=v3.4.2
 CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
+CR_SUSFS_PATCH=$CR_DIR/patches/susfs-v2.2.0-exynos9810.patch
 export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
 export KSU_VERSION_OVERRIDE=33355
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
@@ -238,6 +239,20 @@ fi
 
 # Kernel Name Function
 
+BUILD_APPLY_SUSFS()
+{
+	if git apply --reverse --check "$CR_SUSFS_PATCH" >/dev/null 2>&1; then
+		echo "SUSFS v2.2.0 kernel patch already applied"
+	else
+		git apply --check "$CR_SUSFS_PATCH" || {
+			echo "ERROR: SUSFS v2.2.0 kernel patch does not apply cleanly"
+			exit 1
+		}
+		git apply "$CR_SUSFS_PATCH" || exit 1
+		echo "SUSFS v2.2.0 kernel patch applied"
+	fi
+}
+
 BUILD_IMAGE_NAME()
 {
 	CR_IMAGE_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE
@@ -330,13 +345,24 @@ BUILD_GENERATE_CONFIG()
       exit 1
     fi
     if git -C "$CR_DIR/KernelSU-Next" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
-      echo " KernelSU-Next 4.9 patch already applied"
+      echo " KernelSU-Next 4.9 + SUSFS v2.2.0 patch already applied"
     else
       git -C "$CR_DIR/KernelSU-Next" apply --check "$CR_KSU_PATCH" || exit 1
       git -C "$CR_DIR/KernelSU-Next" apply "$CR_KSU_PATCH" || exit 1
     fi
     echo "CONFIG_KSU=y" >> $CR_DEFCONFIG/tmp_defconfig
     echo "CONFIG_KSU_MANUAL_HOOK=y" >> $CR_DEFCONFIG/tmp_defconfig
+    # SUSFS v2.2.0
+    echo "CONFIG_KSU_SUSFS=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SUS_PATH=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SUS_MOUNT=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SUS_KSTAT=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SUS_MAP=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SPOOF_UNAME=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_ENABLE_LOG=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU_SUSFS_OPEN_REDIRECT=y" >> $CR_DEFCONFIG/tmp_defconfig
     CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
     zver=$zver-KernelSU
   else
@@ -526,6 +552,7 @@ BUILD()
 		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR=y"
 	fi	
 	CR_CONFIG=$CR_CONFIG_9810
+	BUILD_APPLY_SUSFS
 	BUILD_COMPILER
 	BUILD_CLEAN
 	BUILD_IMAGE_NAME
