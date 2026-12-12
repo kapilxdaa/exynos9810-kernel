@@ -775,7 +775,7 @@ if [ "${APOLLO_CI:-0}" = "1" ]; then
 		crownlte) CR_TARGET=3 ;;
 		*) echo "Unsupported APOLLO_DEVICE"; exit 2 ;;
 	esac
-	CR_COMPILER=3
+	CR_COMPILER=4
 	CR_SELINUX=2
 	CR_KSU=y
 	CR_CLEAN=n
