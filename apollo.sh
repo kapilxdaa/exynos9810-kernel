@@ -663,6 +663,10 @@ if [ "$CR_TARGET" = "1" ]; then # Initialize the source-format package once.
 	if [ -f "$CR_OUTZIP/floyd/tools/bsdiff" ]; then
 		mv "$CR_OUTZIP/floyd/tools/bsdiff" "$CR_OUTZIP/floyd/tools/bspatch"
 	fi
+	# Git checkout/copy may not preserve the executable bit; enforce it in staging.
+	if [ -f "$CR_OUTZIP/floyd/tools/bspatch" ]; then
+		chmod 755 "$CR_OUTZIP/floyd/tools/bspatch"
+	fi
 	if [ ! -x "$CR_OUTZIP/floyd/tools/bspatch" ]; then
 		echo "ERROR: ARM64 bspatch utility is missing from kernelzip package."
 		exit 1
