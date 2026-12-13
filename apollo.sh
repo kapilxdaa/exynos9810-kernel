@@ -1,6 +1,7 @@
-#!/bin/bash
+#!//bin/bash
 #
 # Apollo Build Script V3.5
+# CI trigger: run validated universal ZIP packaging after workflow validation fix.
 # For Exynos9810
 # Forked from Exynos8890 Script
 # Coded by AnanJaser1211 @ 2019-2022
