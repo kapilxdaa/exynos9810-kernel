@@ -73,7 +73,25 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' 7 4 2 y n y | bash apollo.sh
-          test -s "Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU.zip"
+          ZIP="Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU.zip"
+          test -s "$ZIP"
+          unzip -tq "$ZIP"
+          unzip -p "$ZIP" floyd/tools/bspatch > /tmp/dsack-bspatch
+          test -s /tmp/dsack-bspatch
+          readelf -h /tmp/dsack-bspatch | grep -q 'AArch64'
+          unzip -p "$ZIP" META-INF/com/google/android/update-binary > /tmp/dsack-update-binary
+          sh -n /tmp/dsack-update-binary
+          unzip -l "$ZIP" | grep -q 'floyd/tools/bspatch'
+          ! unzip -l "$ZIP" | grep -q 'floyd/tools/bsdiff
+
+      - name: Upload universal flashable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-Exynos9810-Universal-${{ github.run_number }}
+          path: kernel/Apollo/Product/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
 
       - name: Upload universal flashable ZIP
         uses: actions/upload-artifact@v4
