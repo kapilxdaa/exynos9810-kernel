@@ -631,8 +631,8 @@ CR_BASE_KERNEL=$CR_OUTZIP/floyd/G960F-kernel
 CR_BASE_DTB=$CR_OUTZIP/floyd/G960F-dtb
 
 # Check packages
-if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed"; then 
-	echo "bsdiff is missing and is required for ZIP Packaging."
+if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed" || ! command -v bspatch >/dev/null 2>&1; then
+	echo "bsdiff/bspatch is missing and is required for ZIP Packaging."
 	read -p "Do you want to install bsdiff? This requires sudo privileges. (y/n) > " INSTALL_BSDIFF
 	if [ "$INSTALL_BSDIFF" = "y" ]; then
 		echo "installing bsdiff."
@@ -692,16 +692,39 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
         echo " Abort "
         exit 0;
 	else
-		bsdiff $CR_BASE_KERNEL $CR_KERNEL $CR_OUTZIP/floyd/$CR_VARIANT-kernel
-		if [ ! -e $CR_OUTZIP/floyd/$CR_VARIANT-kernel ]; then
-			echo "ERROR: bsdiff $CR_BASE_KERNEL $CR_KERNEL $CR_OUTZIP/floyd/$CR_VARIANT-kernel Failed!"
-			exit 0;
-		fi
-		bsdiff $CR_BASE_DTB $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb
-		if [ ! -s "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" ]; then
-			echo "ERROR: bsdiff $CR_BASE_DTB $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb Failed!"
+		bsdiff "$CR_BASE_KERNEL" "$CR_KERNEL" "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" || {
+			echo "ERROR: Failed to generate $CR_VARIANT kernel patch."
+			exit 1
+		}
+		[ -s "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" ] || {
+			echo "ERROR: $CR_VARIANT kernel patch is empty."
+			exit 1
+		}
+		bsdiff "$CR_BASE_DTB" "$CR_DTB" "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" || {
+			echo "ERROR: Failed to generate $CR_VARIANT DTB patch."
+			exit 1
+		}
+		[ -s "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" ] || {
+			echo "ERROR: $CR_VARIANT DTB patch is empty."
+			exit 1
+		}
+
+		# Verify both generated patches reconstruct the exact device outputs.
+		verify_kernel="$CR_OUTZIP/floyd/.${CR_VARIANT}-kernel.verify"
+		verify_dtb="$CR_OUTZIP/floyd/.${CR_VARIANT}-dtb.verify"
+		if ! bspatch "$CR_BASE_KERNEL" "$verify_kernel" "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" ||
+		   ! cmp -s "$CR_KERNEL" "$verify_kernel"; then
+			rm -f "$verify_kernel" "$verify_dtb"
+			echo "ERROR: $CR_VARIANT kernel patch verification failed."
 			exit 1
 		fi
+		if ! bspatch "$CR_BASE_DTB" "$verify_dtb" "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" ||
+		   ! cmp -s "$CR_DTB" "$verify_dtb"; then
+			rm -f "$verify_kernel" "$verify_dtb"
+			echo "ERROR: $CR_VARIANT DTB patch verification failed."
+			exit 1
+		fi
+		rm -f "$verify_kernel" "$verify_dtb"
 	fi
 fi
 if [ "$CR_TARGET" = "3" ]; then # Final kernel build
