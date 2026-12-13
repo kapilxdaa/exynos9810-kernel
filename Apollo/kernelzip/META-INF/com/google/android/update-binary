@@ -24,15 +24,21 @@ abort_install() {
 
 # Detect the model from bootloader first, then Android properties.
 device="$(tr ' ' '\n' < /proc/cmdline 2>/dev/null | grep 'androidboot.bootloader=' | head -n 1)"
-if [ -z "$device" ] && command -v getprop >/dev/null 2>&1; then
-    device="$(getprop ro.product.device) $(getprop ro.build.product) $(getprop ro.product.model) $(getprop ro.bootloader)"
-fi
-
 case "$device" in
     *G960F*) model="G960F" ;;
     *G965F*) model="G965F" ;;
     *N960F*) model="N960F" ;;
-    *) abort_install "Unsupported or undetected device: $device" ;;
+    *)
+        if command -v getprop >/dev/null 2>&1; then
+            device="$(getprop ro.product.device) $(getprop ro.build.product) $(getprop ro.product.model) $(getprop ro.bootloader)"
+        fi
+        case "$device" in
+            *G960F*) model="G960F" ;;
+            *G965F*) model="G965F" ;;
+            *N960F*) model="N960F" ;;
+            *) abort_install "Unsupported or undetected device: $device" ;;
+        esac
+        ;;
 esac
 
 ui_print " "
