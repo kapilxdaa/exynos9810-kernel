@@ -341,8 +341,8 @@ BUILD_GENERATE_CONFIG()
     echo "CONFIG_KSU=y" >> $CR_DEFCONFIG/tmp_defconfig
     echo "CONFIG_KSU_MANUAL_HOOK=y" >> $CR_DEFCONFIG/tmp_defconfig
     echo "CONFIG_KSU_SUSFS=y" >> $CR_DEFCONFIG/tmp_defconfig
-    CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
-    zver=$zver-KernelSU
+    CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU-SUSFS
+    zver=$zver-KernelSU-SUSFS
   else
     echo "# CONFIG_KSU is not set" >> $CR_DEFCONFIG/tmp_defconfig
   fi
