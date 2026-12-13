@@ -4,7 +4,6 @@ on:
   push:
     branches: ["New-DS-ACK-Exynos9810"]
     paths:
-      - '.github/workflows/susfs-kernel-build.yml'
       - 'apollo.sh'
       - 'Apollo/kernelzip/**'
       - 'patches/**'
@@ -82,16 +81,10 @@ jobs:
           unzip -p "$ZIP" META-INF/com/google/android/update-binary > /tmp/dsack-update-binary
           sh -n /tmp/dsack-update-binary
           unzip -l "$ZIP" | grep -q 'floyd/tools/bspatch'
-          ! unzip -l "$ZIP" | grep -q 'floyd/tools/bsdiff
-
-      - name: Upload universal flashable ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: DS-ACK-Exynos9810-Universal-${{ github.run_number }}
-          path: kernel/Apollo/Product/*.zip
-          if-no-files-found: error
-          retention-days: 14
-
+          if unzip -l "$ZIP" | grep -q 'floyd/tools/bsdiff'; then
+            echo 'ERROR: obsolete bsdiff filename found in package.'
+            exit 1
+          fi
 
       - name: Upload universal flashable ZIP
         uses: actions/upload-artifact@v4
