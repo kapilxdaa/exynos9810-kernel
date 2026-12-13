@@ -2,7 +2,7 @@ name: Exynos9810 SUSFS kernel build
 
 on:
   push:
-    branches: ["Duhan-(4.9.337)-SUSFS"]
+    branches: ["New-DS-ACK-Exynos9810"]
     paths:
       - '.github/workflows/susfs-kernel-build.yml'
       - 'apollo.sh'
@@ -13,19 +13,12 @@ on:
       - 'mm/**'
       - 'security/selinux/**'
   workflow_dispatch:
-    inputs:
-      device:
-        description: Device target
-        required: true
-        type: choice
-        default: star2lte
-        options: [starlte, star2lte, crownlte]
 
 permissions:
   contents: read
 
 concurrency:
-  group: exynos9810-susfs-${{ github.ref }}-${{ inputs.device || 'star2lte' }}
+  group: exynos9810-susfs-universal-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -34,7 +27,6 @@ jobs:
     timeout-minutes: 360
     env:
       TZ: Asia/Kolkata
-      APOLLO_DEVICE: ${{ inputs.device || 'star2lte' }}
     steps:
       - name: Checkout source and KernelSU-Next submodule
         uses: actions/checkout@v4
@@ -46,7 +38,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential cpio flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 unzip wget xz-utils zip zstd
+          sudo apt-get install -y bc bison bsdiff build-essential cpio flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 unzip wget xz-utils zip zstd
 
       - name: Restore Google Clang 20.0.0-r547379 cache
         id: clang-cache
@@ -75,25 +67,17 @@ jobs:
           bash -n "$GITHUB_WORKSPACE/kernel/apollo.sh"
           git -C "$GITHUB_WORKSPACE/kernel/KernelSU-Next" apply --check "$KSU_PATCH"
 
-      - name: Build selected device kernel and DTB
+      - name: Build universal ZIP for G960F, G965F and N960F
         working-directory: kernel
         run: |
-          case "${APOLLO_DEVICE}" in
-            starlte) target=1 ;;
-            star2lte) target=2 ;;
-            crownlte) target=3 ;;
-            *) echo "Unsupported device: ${APOLLO_DEVICE}"; exit 1 ;;
-          esac
-          printf '%s\n' "${target}" 4 2 y n x | bash apollo.sh
+          set -euo pipefail
+          printf '%s\n' 7 4 2 y n y | bash apollo.sh
+          test -s "Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU.zip"
 
-      - name: Upload kernel and boot image
+      - name: Upload universal flashable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: Exynos9810-SUSFS-${{ env.APOLLO_DEVICE }}-${{ github.run_number }}
-          path: |
-            kernel/arch/arm64/boot/Image
-            kernel/arch/arm64/boot/dtb.img
-            kernel/Apollo/Out/*.img
-            kernel/Apollo/Product/*.img
+          name: DS-ACK-Exynos9810-Universal-${{ github.run_number }}
+          path: kernel/Apollo/Product/*.zip
           if-no-files-found: error
           retention-days: 14
