@@ -14,6 +14,7 @@ else
     OUTFD="/proc/self/fd/$2"
 fi
 ZIP=$3
+INSTALL_DATE=$(date +%d.%m.%Y)
 
 ui_print() {
         echo -n -e "ui_print $1\n" > $OUTFD
@@ -34,7 +35,7 @@ if echo "$device" | grep -qE "G960F|G965F|N960F"; then
 
     
     ui_print " "
-    ui_print "DS-ACK-V1.16-13.12.2026-KernelSU Installer"
+    ui_print "DS-ACK-V1.16-${INSTALL_DATE}-KernelSU Installer"
     ui_print " "
 
     ui_print "Detecting device..."
@@ -76,7 +77,7 @@ if echo "$device" | grep -qE "G960F|G965F|N960F"; then
     sleep 1
     rm -rf /tmp/floyd
     ui_print " "
-    ui_print "DS-ACK-V1.16-13.12.2026-KernelSU-SUSFS Installed"
+    ui_print "DS-ACK-V1.16-${INSTALL_DATE}-KernelSU-SUSFS Installed"
     ui_print "Reboot and enjoy!"
     ui_print " "
     sync
