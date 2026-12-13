@@ -75,14 +75,14 @@ jobs:
           ZIP="Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU.zip"
           test -s "$ZIP"
           unzip -tq "$ZIP"
-          unzip -p "$ZIP" floyd/tools/bspatch > /tmp/dsack-bspatch
-          test -s /tmp/dsack-bspatch
-          readelf -h /tmp/dsack-bspatch | grep -q 'AArch64'
+          unzip -p "$ZIP" floyd/tools/bsdiff > /tmp/dsack-bsdiff
+          test -s /tmp/dsack-bsdiff
+          readelf -h /tmp/dsack-bsdiff | grep -q 'AArch64'
           unzip -p "$ZIP" META-INF/com/google/android/update-binary > /tmp/dsack-update-binary
           sh -n /tmp/dsack-update-binary
-          unzip -l "$ZIP" | grep -q 'floyd/tools/bspatch'
-          if unzip -l "$ZIP" | grep -q 'floyd/tools/bsdiff'; then
-            echo 'ERROR: obsolete bsdiff filename found in package.'
+          unzip -l "$ZIP" | grep -q 'floyd/tools/bsdiff'
+          if unzip -l "$ZIP" | grep -q 'floyd/tools/bspatch'; then
+            echo 'ERROR: obsolete bspatch filename found in package.'
             exit 1
           fi
 
