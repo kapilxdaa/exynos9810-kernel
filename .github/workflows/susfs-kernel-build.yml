@@ -84,7 +84,7 @@ jobs:
             crownlte) target=3 ;;
             *) echo "Unsupported device: ${APOLLO_DEVICE}"; exit 1 ;;
           esac
-          printf '%s\\n' "${target}" 4 2 y n x | bash apollo.sh
+          printf '%s\n' "${target}" 4 2 y n x | bash apollo.sh
 
       - name: Upload kernel and boot image
         uses: actions/upload-artifact@v4
