@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/susfs-kernel-build.yml'
       - 'apollo.sh'
+      - 'Apollo/kernelzip/**'
       - 'patches/**'
       - 'fs/**'
       - 'include/linux/susfs*'
