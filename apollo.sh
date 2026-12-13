@@ -730,8 +730,25 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
 fi
 if [ "$CR_TARGET" = "3" ]; then # Final kernel build
 	echo " Generating ZIP Package for $CR_NAME-$CR_VERSION-$CR_DATE"
-	sed -i "s/fkv/$zver/g" $CR_OUTZIP/META-INF/com/google/android/update-binary
-	cd $CR_OUTZIP && zip -r $CR_PRODUCT/$zver.zip * && cd $CR_DIR
+
+	# Generate installer metadata from the versions used by this kernel build.
+	KSU_DISPLAY_VERSION="${CR_KSU_TAG:-Unknown}"
+	SUSFS_DISPLAY_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
+	ANDROID_DISPLAY_VERSION="A16 ONEUI 8"
+	if [ -z "$SUSFS_DISPLAY_VERSION" ]; then
+		echo "ERROR: Could not read SUSFS_VERSION from include/linux/susfs.h"
+		exit 1
+	fi
+	mkdir -p "$CR_OUTZIP/floyd"
+	cat > "$CR_OUTZIP/floyd/installer-info" <<EOF
+KERNEL_VERSION=$CR_VERSION
+KSU_VERSION=$KSU_DISPLAY_VERSION
+SUSFS_VERSION=$SUSFS_DISPLAY_VERSION
+ANDROID_VERSION=$ANDROID_DISPLAY_VERSION
+EOF
+
+	sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
+	cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" * && cd "$CR_DIR"
 	du -k "$CR_PRODUCT/$zver.zip" | cut -f1 >sizdz
 	sizdz=$(head -n 1 sizdz)
 	rm -rf sizdz
