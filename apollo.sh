@@ -340,7 +340,6 @@ BUILD_GENERATE_CONFIG()
     echo "CONFIG_KSU_SUSFS=y" >> $CR_DEFCONFIG/tmp_defconfig
     CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
     zver=$zver-KernelSU
-    CR_IMAGE_NAME=$CR_IMAGE_NAME-susfs
   else
     echo "# CONFIG_KSU is not set" >> $CR_DEFCONFIG/tmp_defconfig
   fi
