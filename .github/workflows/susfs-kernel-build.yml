@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' 7 4 2 y n y | bash apollo.sh
-          ZIP="Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU.zip"
+          ZIP="Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU-SUSFS.zip"
           test -s "$ZIP"
           unzip -tq "$ZIP"
           unzip -p "$ZIP" floyd/tools/bsdiff > /tmp/dsack-bsdiff
