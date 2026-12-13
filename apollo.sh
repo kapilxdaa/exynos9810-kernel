@@ -253,8 +253,13 @@ BUILD_OPTIONS()
 		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
 		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
 		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
+		if [ -n "$KSU_VERSION_OVERRIDE" ]; then
+			KSU_VERSION=$KSU_VERSION_OVERRIDE
+		elif [ -n "$KSU_GIT_COUNT" ]; then
 			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
+		fi
+		if [ -n "$KSU_VERSION_TAG_OVERRIDE" ]; then
+			KSU_GIT_TAG=$KSU_VERSION_TAG_OVERRIDE
 		fi
 	fi
 	echo "----------------------------------------------"
@@ -356,8 +361,13 @@ BUILD_OUT()
 		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
 		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
 		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
+		if [ -n "$KSU_VERSION_OVERRIDE" ]; then
+			KSU_VERSION=$KSU_VERSION_OVERRIDE
+		elif [ -n "$KSU_GIT_COUNT" ]; then
 			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
+		fi
+		if [ -n "$KSU_VERSION_TAG_OVERRIDE" ]; then
+			KSU_GIT_TAG=$KSU_VERSION_TAG_OVERRIDE
 		fi
 	fi
   echo "----------------------------------------------"
