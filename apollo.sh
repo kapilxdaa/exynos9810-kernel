@@ -658,6 +658,15 @@ if [ "$CR_TARGET" = "1" ]; then # Initialize the source-format package once.
 	echo " "
 	rm -rf $CR_OUTZIP
 	cp -r $CR_ZIP $CR_OUTZIP
+	# The bundled ARM64 utility is bspatch (patch applier), not bsdiff.
+	# Rename it in the generated ZIP so its name matches its actual function.
+	if [ -f "$CR_OUTZIP/floyd/tools/bsdiff" ]; then
+		mv "$CR_OUTZIP/floyd/tools/bsdiff" "$CR_OUTZIP/floyd/tools/bspatch"
+	fi
+	if [ ! -x "$CR_OUTZIP/floyd/tools/bspatch" ]; then
+		echo "ERROR: ARM64 bspatch utility is missing from kernelzip package."
+		exit 1
+	fi
 	echo " "
 	echo " Copying $CR_BASE_KERNEL "
 	echo " Copying $CR_BASE_DTB "
