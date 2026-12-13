@@ -1,0 +1,96 @@
+name: Exynos9810 SUSFS kernel build
+
+on:
+  push:
+    branches: [4.9.337-ksu-susfs]
+    paths:
+      - '.github/workflows/susfs-kernel-build.yml'
+      - 'apollo.sh'
+      - 'patches/**'
+      - 'fs/**'
+      - 'include/linux/susfs*'
+      - 'kernel/**'
+      - 'mm/**'
+      - 'security/selinux/**'
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Device target
+        required: true
+        type: choice
+        default: star2lte
+        options: [starlte, star2lte, crownlte]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exynos9810-susfs-${{ github.ref }}-${{ inputs.device || 'star2lte' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      APOLLO_DEVICE: ${{ inputs.device || 'star2lte' }}
+    steps:
+      - name: Checkout source and KernelSU-Next submodule
+        uses: actions/checkout@v4
+        with:
+          path: kernel
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential cpio flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 unzip wget xz-utils zip zstd
+
+      - name: Restore Google Clang 20.0.0-r547379 cache
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: compiler/clang-20.0.0-r547379
+          key: exynos9810-clang-r547379-v1
+
+      - name: Download Google Clang 20.0.0-r547379
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p compiler/clang-20.0.0-r547379
+          curl -fL --retry 3 'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz' | tar -xzf - -C compiler/clang-20.0.0-r547379
+          test -x compiler/clang-20.0.0-r547379/bin/clang
+          test -d compiler/clang-20.0.0-r547379/lib
+
+      - name: Verify SUSFS and KernelSU integration
+        working-directory: kernel
+        run: |
+          test "$(git -C KernelSU-Next rev-parse HEAD)" = "b933b1f728116a456fbebf27b6a8772a640cdf23"
+          grep -q 'SUSFS_VERSION "v2.2.0"' include/linux/susfs.h
+          grep -q 'CONFIG_KSU_SUSFS=y' apollo.sh
+          test -s patches/kernelsu-next-v3.4.2-exynos9810.patch
+          bash -n apollo.sh
+          git -C KernelSU-Next apply --check patches/kernelsu-next-v3.4.2-exynos9810.patch
+
+      - name: Build selected device kernel and DTB
+        working-directory: kernel
+        run: |
+          case "${APOLLO_DEVICE}" in
+            starlte) target=1 ;;
+            star2lte) target=2 ;;
+            crownlte) target=3 ;;
+            *) echo "Unsupported device: ${APOLLO_DEVICE}"; exit 1 ;;
+          esac
+          printf '%s\n' "${target}" 4 2 y n x | bash apollo.sh
+
+      - name: Upload kernel and boot image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Exynos9810-SUSFS-${{ env.APOLLO_DEVICE }}-${{ github.run_number }}
+          path: |
+            kernel/arch/arm64/boot/Image
+            kernel/arch/arm64/boot/dtb.img
+            kernel/Apollo/Out/*.img
+            kernel/Apollo/Product/*.img
+          if-no-files-found: error
+          retention-days: 14
