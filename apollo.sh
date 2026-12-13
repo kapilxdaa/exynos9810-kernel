@@ -659,17 +659,13 @@ if [ "$CR_TARGET" = "1" ]; then # Initialize the source-format package once.
 	echo " "
 	rm -rf $CR_OUTZIP
 	cp -r $CR_ZIP $CR_OUTZIP
-	# The bundled ARM64 utility is bspatch (patch applier), not bsdiff.
-	# Rename it in the generated ZIP so its name matches its actual function.
+	# Keep the bundled ARM64 patch applier named bsdiff, as in working build #27.
+	# The packaged ARM64 bsdiff binary applies patches; host bsdiff above creates them.
 	if [ -f "$CR_OUTZIP/floyd/tools/bsdiff" ]; then
-		mv "$CR_OUTZIP/floyd/tools/bsdiff" "$CR_OUTZIP/floyd/tools/bspatch"
+		chmod 755 "$CR_OUTZIP/floyd/tools/bsdiff"
 	fi
-	# Git checkout/copy may not preserve the executable bit; enforce it in staging.
-	if [ -f "$CR_OUTZIP/floyd/tools/bspatch" ]; then
-		chmod 755 "$CR_OUTZIP/floyd/tools/bspatch"
-	fi
-	if [ ! -x "$CR_OUTZIP/floyd/tools/bspatch" ]; then
-		echo "ERROR: ARM64 bspatch utility is missing from kernelzip package."
+	if [ ! -x "$CR_OUTZIP/floyd/tools/bsdiff" ]; then
+		echo "ERROR: ARM64 bsdiff patch utility is missing from kernelzip package."
 		exit 1
 	fi
 	echo " "
