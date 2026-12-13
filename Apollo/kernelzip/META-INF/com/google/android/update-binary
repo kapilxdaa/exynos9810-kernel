@@ -4,7 +4,7 @@
 # https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
 device=$(cat /proc/cmdline | sed 's/ /\n/g' | grep "androidboot.bootloader")
-if [ ! $device ] ; then
+if [ -z "$device" ] ; then
     device=$1
 fi
 
@@ -21,7 +21,7 @@ ui_print() {
 }
 
 
-if echo $device | grep '[GN]96[05][FN]'; then
+if echo "$device" | grep -qE "G960F|G965F|N960F"; then
     # Cleanup
     cd /tmp
     rm -rf floyd
@@ -38,35 +38,20 @@ if echo $device | grep '[GN]96[05][FN]'; then
     ui_print " "
 
     ui_print "Detecting device..."
-    if echo $device | grep 'G960[F]'; then
+    if echo "$device" | grep -q "G960F"; then
         ui_print "- S9 G960F detected"
         mv G960F-kernel kernel
         mv G960F-dtb extra
         sleep 1
-    elif echo $device | grep 'G965[F]'; then
+    elif echo "$device" | grep -q "G965F"; then
         ui_print "- S9+ G965F detected"
         ./tools/bsdiff G960F-kernel kernel G965F-kernel
         ./tools/bsdiff G960F-dtb extra G965F-dtb
         sleep 1
-    elif echo $device | grep 'N960[F]'; then
+    elif echo "$device" | grep -q "N960F"; then
         ui_print "- Note9 N960F detected"
         ./tools/bsdiff G960F-kernel kernel N960F-kernel
         ./tools/bsdiff G960F-dtb extra N960F-dtb
-        sleep 1
-    elif echo $device | grep 'G960[N]'; then
-        ui_print "- S9 G960N detected"
-        ./tools/bsdiff G960F-kernel kernel G960N-kernel
-        ./tools/bsdiff G960F-dtb extra G960N-dtb
-        sleep 1
-    elif echo $device | grep 'G965[N]'; then
-        ui_print "- S9+ G965N detected"
-        ./tools/bsdiff G960F-kernel kernel G965N-kernel
-        ./tools/bsdiff G960F-dtb extra G965N-dtb
-        sleep 1
-    elif echo $device | grep 'N960[N]'; then
-        ui_print "- Note9 N960N detected"
-        ./tools/bsdiff G960F-kernel kernel N960N-kernel
-        ./tools/bsdiff G960F-dtb extra N960N-dtb
         sleep 1
     else
         ui_print "! Device is not supported"
