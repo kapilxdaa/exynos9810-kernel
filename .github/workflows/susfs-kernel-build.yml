@@ -5,6 +5,7 @@ on:
     branches: ["New-DS-ACK-Exynos9810"]
     paths:
       - 'apollo.sh'
+      - '.github/workflows/susfs-kernel-build.yml'
       - 'Apollo/kernelzip/**'
       - 'patches/**'
       - 'fs/**'
