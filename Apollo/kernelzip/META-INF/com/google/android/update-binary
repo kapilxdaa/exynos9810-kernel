@@ -60,7 +60,7 @@ if echo "$device" | grep -qE "G960F|G965F|N960F"; then
         exit
     fi
 
-    ui_print "- Installing DS-ACK-V1 Kernel"
+    ui_print "- Installing DS-ACK-V1.16-KSU-SUSFS Kernel"
     cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
     cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
     dd if=$boot of=/tmp/floydKernel/old-boot.img bs=4096
@@ -76,7 +76,7 @@ if echo "$device" | grep -qE "G960F|G965F|N960F"; then
     sleep 1
     rm -rf /tmp/floyd
     ui_print " "
-    ui_print "DS-ACK-V1.16-13.12.2026-KernelSU Installed"
+    ui_print "DS-ACK-V1.16-13.12.2026-KernelSU-SUSFS Installed"
     ui_print "Reboot and enjoy!"
     ui_print " "
     sync
