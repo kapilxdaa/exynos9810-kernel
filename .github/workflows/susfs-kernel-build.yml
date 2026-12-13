@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     env:
+      TZ: Asia/Kolkata
       APOLLO_DEVICE: ${{ inputs.device || 'star2lte' }}
     steps:
       - name: Checkout source and KernelSU-Next submodule
