@@ -65,15 +65,12 @@ export $CR_ARCH
 # Device specific Variables [SM-G960X]
 CR_CONFIG_G960=starlte_defconfig
 CR_VARIANT_G960F=G960F
-CR_VARIANT_G960N=G960N
 # Device specific Variables [SM-G965X]
 CR_CONFIG_G965=star2lte_defconfig
 CR_VARIANT_G965F=G965F
-CR_VARIANT_G965N=G965N
 # Device specific Variables [SM-N960X]
 CR_CONFIG_N960=crownlte_defconfig
 CR_VARIANT_N960F=N960F
-CR_VARIANT_N960N=N960N
 # Common configs
 CR_CONFIG_9810=exynos9810_defconfig
 CR_CONFIG_SPLIT=NULL
@@ -514,28 +511,6 @@ BUILD()
 		CR_VARIANT=$CR_VARIANT_N960F
 		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y"
 	fi
-	if [ "$CR_TARGET" = "4" ]; then
-		echo " Galaxy S9 KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G960
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G960N
-		export "CONFIG_MACH_EXYNOS9810_STARLTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "5" ]; then
-		echo " Galaxy S9+ KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G965
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G965N
-		export "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "6" ]
-	then
-		echo " Galaxy Note9 KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_N960
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_N960N
-		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR=y"
-	fi	
 	CR_CONFIG=$CR_CONFIG_9810
 	BUILD_COMPILER
 	BUILD_CLEAN
@@ -567,22 +542,13 @@ export -n "CONFIG_MACH_EXYNOS9810_STAR2LTE_EUR_OPEN"
 CR_TARGET=3
 BUILD
 export -n "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN"
-CR_TARGET=4
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_STARLTE_KOR"
-CR_TARGET=5
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR"
-CR_TARGET=6
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR"
 }
 
 # Preconfigured Debug build
 BUILD_DEBUG(){
 echo "----------------------------------------------"
 echo " DEBUG : Debug build initiated "
-CR_TARGET=5
+CR_TARGET=3
 CR_COMPILER=3
 CR_SELINUX=0
 CR_KSU="y"
@@ -683,7 +649,8 @@ if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed"; then
 fi
 
 # Initalize with base image (Starlte)
-if [ "$CR_TARGET" = "1" ]; then # Always must run ONCE during BUILD_ALL otherwise fail. Setup directories
+if [ "$CR_TARGET" = "1" ]; then # Initialize the source-format package once.
+        mkdir -p "$CR_OUT" "$CR_PRODUCT"
 	echo " "
 	echo " Kernel Zip Packager "
 	echo " Base Target "
@@ -722,13 +689,13 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
 			exit 0;
 		fi
 		bsdiff $CR_BASE_DTB $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb
-		if [ ! -e $CR_OUTZIP/floyd/$CR_VARIANT-kernel ]; then
-			echo "ERROR: bsdiff $CR_BASE_KERNEL $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb Failed!"
-			exit 0;
+		if [ ! -s "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" ]; then
+			echo "ERROR: bsdiff $CR_BASE_DTB $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb Failed!"
+			exit 1
 		fi
 	fi
 fi
-if [ "$CR_TARGET" = "6" ]; then # Final kernel build
+if [ "$CR_TARGET" = "3" ]; then # Final kernel build
 	echo " Generating ZIP Package for $CR_NAME-$CR_VERSION-$CR_DATE"
 	sed -i "s/fkv/$zver/g" $CR_OUTZIP/META-INF/com/google/android/update-binary
 	cd $CR_OUTZIP && zip -r $CR_PRODUCT/$zver.zip * && cd $CR_DIR
@@ -754,12 +721,9 @@ BUILD_DEBUG
 fi
 echo ""
 echo ""
-echo "1) starlte"
-echo "2) star2lte"
-echo "3) crownlte"
-echo "4) starltekor"
-echo "5) star2ltekor"
-echo "6) crownltekor"
+echo "1) starlte (SM-G960F)"
+echo "2) star2lte (SM-G965F)"
+echo "3) crownlte (SM-N960F)"
 echo  ""
 echo "7) Build ZIP for all devices"
 echo ""
@@ -815,9 +779,9 @@ read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
 
 # Validate options
-if ! [[ "$CR_TARGET" =~ ^[1-9]$ ]]; then
+if ! [[ "$CR_TARGET" =~ ^([1-3]|7|8|9)$ ]]; then
     CR_TARGET=$DEFAULT_TARGET
-    echo " No target selected, defaulting to star2ltekor"
+    echo " Invalid target, defaulting to crownlte (SM-N960F)"
 fi
 
 if ! [[ "$CR_COMPILER" =~ ^[1-8]$ ]]; then
