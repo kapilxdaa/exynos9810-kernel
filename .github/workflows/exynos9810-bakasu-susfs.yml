@@ -115,6 +115,11 @@ jobs:
           TERM: xterm
         run: |
           set -euo pipefail
+          BUILD_DATE="$(date +%d.%m.%Y)"
+          mkdir -p Apollo/Product
+          rm -f "Apollo/Product/DS-ACK-V1.16-${BUILD_DATE}-"*.zip
+          rm -f "Apollo/Product/DS-ACK-V1.16-"*"-${BUILD_DATE}"*.img
+
           case "$DEVICE" in
             all) TARGET="7" ;;
             starlte) TARGET="1" ;;
@@ -153,8 +158,9 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
+          BUILD_DATE="$(date +%d.%m.%Y)"
           if [ "$DEVICE" = "all" ]; then
-            zips=(Apollo/Product/*.zip)
+            zips=(Apollo/Product/DS-ACK-V1.16-${BUILD_DATE}-*.zip)
             if [ "$SELINUX" = "both" ]; then
               expected=2
             else
@@ -171,15 +177,14 @@ jobs:
               sha256sum "$zip_file"
             done
           else
-            images=(Apollo/Product/*.img)
-            if [ "${#images[@]}" -lt 1 ]; then
-              echo "ERROR: No boot image was produced for $DEVICE."
+            images=(Apollo/Product/DS-ACK-V1.16-*-${BUILD_DATE}*.img)
+            if [ "${#images[@]}" -ne 1 ]; then
+              echo "ERROR: Expected one boot image for $DEVICE, found ${#images[@]}."
+              printf '%s\n' "${images[@]}"
               exit 1
             fi
-            for image in "${images[@]}"; do
-              test -s "$image"
-              sha256sum "$image"
-            done
+            test -s "${images[0]}"
+            sha256sum "${images[0]}"
           fi
 
       - name: Upload build artifacts and log
