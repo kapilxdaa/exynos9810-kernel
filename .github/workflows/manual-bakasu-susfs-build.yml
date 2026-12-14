@@ -226,7 +226,7 @@ jobs:
             zip_entries="$(unzip -Z1 "$product_zip")"
             if [ "$zip_entries" != "$image_name" ]; then
               echo "ERROR: Product ZIP must contain only $image_name at its root."
-              printf '%s\\n' "$zip_entries"
+              printf '%s\n' "$zip_entries"
               exit 1
             fi
 
