@@ -177,7 +177,6 @@ jobs:
           fi
 
       - name: Verify build outputs
-        id: verify-output
         working-directory: kernel
         env:
           DEVICE: ${{ inputs.device }}
@@ -213,43 +212,13 @@ jobs:
             fi
             test -s "${images[0]}"
             sha256sum "${images[0]}"
-
-            # The single-device download artifact is a flat ZIP containing
-            # only this boot image at its root (no Product folders or log).
-            image_name="$(basename "${images[0]}")"
-            image_stem="${image_name%.img}"
-            product_zip="Apollo/Product/${image_stem}.zip"
-            if [ ! -s "$product_zip" ]; then
-              echo "ERROR: Matching product ZIP not found: $product_zip"
-              exit 1
-            fi
-            zip_entries="$(unzip -Z1 "$product_zip")"
-            if [ "$zip_entries" != "$image_name" ]; then
-              echo "ERROR: Product ZIP must contain only $image_name at its root."
-              printf '%s\n' "$zip_entries"
-              exit 1
-            fi
-
-            mkdir -p "$RUNNER_TEMP/single-device-artifact"
-            cp "${images[0]}" "$RUNNER_TEMP/single-device-artifact/$image_name"
-            echo "artifact_name=$image_stem" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Upload single-device image as flat ZIP
-        if: success() && inputs.device != 'all'
+      - name: Upload build artifacts and log
+        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.verify-output.outputs.artifact_name }}
-          path: ${{ runner.temp }}/single-device-artifact/*.img
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
-
-      - name: Upload all-devices artifacts and log
-        if: success() && inputs.device == 'all'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Exynos9810-all-${{ inputs.selinux }}-BakaSU-SUSFS
+          name: Exynos9810-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU-SUSFS
           path: |
             kernel/Apollo/Product/*.zip
             kernel/Apollo/Product/*.img
