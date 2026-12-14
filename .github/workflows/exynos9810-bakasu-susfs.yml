@@ -1,0 +1,205 @@
+name: Exynos9810 BakaSU-SUSFS Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Kernel source branch to build"
+        required: true
+        type: string
+        default: "bakasu-susfs2.3.0"
+      device:
+        description: "Select all devices or one specific device"
+        required: true
+        type: choice
+        options:
+          - all
+          - starlte
+          - star2lte
+          - crownlte
+          - starltekor
+          - star2ltekor
+          - crownltekor
+        default: all
+      selinux:
+        description: "SELinux build variant"
+        required: true
+        type: choice
+        options:
+          - both
+          - enforcing
+          - permissive
+        default: both
+      confirm_build:
+        description: "Confirm build (self-hosted runner will be used)"
+        required: true
+        type: choice
+        options:
+          - "yes"
+          - "no"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exynos9810-bakasu-susfs-${{ inputs.device }}-${{ inputs.selinux }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: inputs.confirm_build == 'yes'
+    runs-on: [self-hosted, linux, x64, exynos9810-build]
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout selected kernel branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential bsdiff ccache curl flex git \
+            libssl-dev libelf-dev lz4 pahole python3 rsync unzip wget zip
+          command -v bsdiff
+          command -v bspatch
+
+      - name: Prepare pinned BakaSU source
+        env:
+          BAKASU_PIN: 239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb
+        run: |
+          if [ ! -d BakaSU/.git ]; then
+            git clone https://github.com/Baka-SU/BakaSU.git BakaSU
+          fi
+          git -C BakaSU fetch --all --tags
+          git -C BakaSU checkout --detach "$BAKASU_PIN"
+          test "$(git -C BakaSU rev-parse HEAD)" = "$BAKASU_PIN"
+
+      - name: Prepare Google Clang 20
+        run: |
+          TOOLCHAIN_DIR="$GITHUB_WORKSPACE/../compiler/clang-20.0.0-r547379"
+          mkdir -p "$(dirname "$TOOLCHAIN_DIR")"
+          if [ ! -x "$TOOLCHAIN_DIR/bin/clang" ] || [ ! -x "$TOOLCHAIN_DIR/bin/ld.lld" ]; then
+            rm -rf "$TOOLCHAIN_DIR"
+            mkdir -p "$TOOLCHAIN_DIR"
+            curl -fL --retry 3 \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+              -o "$RUNNER_TEMP/clang-r547379.tar.gz"
+            tar -xzf "$RUNNER_TEMP/clang-r547379.tar.gz" -C "$TOOLCHAIN_DIR"
+          fi
+          "$TOOLCHAIN_DIR/bin/clang" --version
+          "$TOOLCHAIN_DIR/bin/ld.lld" --version
+
+      - name: Validate selected source and build tools
+        run: |
+          bash -n apollo.sh
+          test -s Apollo/kernelzip/floyd/tools/bsdiff
+          test -s Apollo/kernelzip/floyd/tools/busybox
+          test -s Apollo/kernelzip/floyd/tools/magiskboot
+          test -f Apollo/kernelzip/META-INF/com/google/android/update-binary
+          test -x Apollo/A.I.K/repackimg.sh
+          test -x Apollo/A.I.K/cleanup.sh
+          grep -q '239e1e8871b8fcd51a6e5b3002e0ba522fdd99fb' apollo.sh
+
+      - name: Build selected device and SELinux variant
+        env:
+          DEVICE: ${{ inputs.device }}
+          SELINUX: ${{ inputs.selinux }}
+          TERM: xterm
+        run: |
+          set -euo pipefail
+          case "$DEVICE" in
+            all) TARGET="7" ;;
+            starlte) TARGET="1" ;;
+            star2lte) TARGET="2" ;;
+            crownlte) TARGET="3" ;;
+            starltekor) TARGET="4" ;;
+            star2ltekor) TARGET="5" ;;
+            crownltekor) TARGET="6" ;;
+            *) echo "Invalid device: $DEVICE"; exit 1 ;;
+          esac
+
+          case "$SELINUX" in
+            enforcing) SELINUX_VALUE="2" ;;
+            permissive) SELINUX_VALUE="1" ;;
+            both)
+              if [ "$DEVICE" != "all" ]; then
+                echo "The 'both' option is available only with all devices."
+                exit 1
+              fi
+              printf '8\n' | bash apollo.sh 2>&1 | tee "$RUNNER_TEMP/exynos9810-build.log"
+              exit "${PIPESTATUS[1]}"
+              ;;
+            *) echo "Invalid SELinux option: $SELINUX"; exit 1 ;;
+          esac
+
+          if [ "$DEVICE" = "all" ]; then
+            printf '7\n%s\nn\ny\n' "$SELINUX_VALUE" | bash apollo.sh 2>&1 | tee "$RUNNER_TEMP/exynos9810-build.log"
+          else
+            printf '%s\n%s\nn\n' "$TARGET" "$SELINUX_VALUE" | bash apollo.sh 2>&1 | tee "$RUNNER_TEMP/exynos9810-build.log"
+          fi
+
+      - name: Verify build outputs
+        env:
+          DEVICE: ${{ inputs.device }}
+          SELINUX: ${{ inputs.selinux }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          if [ "$DEVICE" = "all" ]; then
+            zips=(Apollo/Product/*.zip)
+            if [ "$SELINUX" = "both" ]; then
+              expected=2
+            else
+              expected=1
+            fi
+            if [ "${#zips[@]}" -ne "$expected" ]; then
+              echo "ERROR: Expected $expected ZIP(s), found ${#zips[@]}."
+              printf '%s\n' "${zips[@]}"
+              exit 1
+            fi
+            for zip_file in "${zips[@]}"; do
+              test -s "$zip_file"
+              unzip -t "$zip_file"
+              sha256sum "$zip_file"
+            done
+          else
+            images=(Apollo/Product/*.img)
+            if [ "${#images[@]}" -lt 1 ]; then
+              echo "ERROR: No boot image was produced for $DEVICE."
+              exit 1
+            fi
+            for image in "${images[@]}"; do
+              test -s "$image"
+              sha256sum "$image"
+            done
+          fi
+
+      - name: Upload build artifacts and log
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Exynos9810-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU-SUSFS
+          path: |
+            Apollo/Product/*.zip
+            Apollo/Product/*.img
+            ${{ runner.temp }}/exynos9810-build.log
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Exynos9810-Build-Failure-Log
+          path: ${{ runner.temp }}/exynos9810-build.log
+          if-no-files-found: ignore
+          retention-days: 7
