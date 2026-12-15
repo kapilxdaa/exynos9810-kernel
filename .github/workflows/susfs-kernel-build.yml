@@ -3,16 +3,6 @@ name: Exynos9810 SUSFS kernel build
 on:
   push:
     branches: ["New-DS-ACK-Exynos9810"]
-    paths:
-      - 'apollo.sh'
-      - '.github/workflows/susfs-kernel-build.yml'
-      - 'Apollo/kernelzip/**'
-      - 'patches/**'
-      - 'fs/**'
-      - 'include/linux/susfs*'
-      - 'kernel/**'
-      - 'mm/**'
-      - 'security/selinux/**'
   workflow_dispatch:
 
 permissions:
