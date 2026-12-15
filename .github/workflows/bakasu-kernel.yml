@@ -138,22 +138,24 @@ jobs:
             CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
             2>&1 | tee build.log
 
-      - name: Collect kernel images
+      - name: Prepare named kernel image
         run: |
-          mkdir -p artifacts
-          find arch/arm64/boot -maxdepth 2 -type f \
-            \( -name 'Image' -o -name 'Image.gz' -o -name 'Image.gz-dtb' -o -name 'dtb.img' \) \
-            -exec cp --parents {} artifacts/ \;
-          if [ -z "$(find artifacts -type f -print -quit)" ]; then
-            echo "::error::No kernel image was produced"
+          IMAGE="arch/arm64/boot/Image"
+          if [ ! -s "$IMAGE" ]; then
+            echo "::error::Expected kernel image not found: $IMAGE"
+            find arch/arm64/boot -maxdepth 2 -type f -print
             exit 1
           fi
-          cp build.log artifacts/
 
-      - name: Upload kernel artifact
+          OUTPUT="DS-ACK-V1.16-${DEVICE}-BakaSU#${GITHUB_RUN_NUMBER}.img"
+          cp "$IMAGE" "$OUTPUT"
+          echo "Kernel image: $OUTPUT"
+          ls -lh "$OUTPUT"
+
+      - name: Upload kernel image
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU-SUSFS
-          path: artifacts/
+          name: DS-ACK-V1.16-${{ inputs.device }}-BakaSU
+          path: DS-ACK-V1.16-${{ inputs.device }}-BakaSU#${{ github.run_number }}.img
           if-no-files-found: error
           retention-days: 14
