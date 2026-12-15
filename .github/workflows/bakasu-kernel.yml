@@ -75,8 +75,8 @@ jobs:
 
           test -f drivers/kernelsu/Kconfig
           for PATCH in \
-            patches/bakasu-manual-hook-susfs-coexist.patch \
-            patches/bakasu-exynos9810-legacy-filename.patch
+            ../patches/bakasu-manual-hook-susfs-coexist.patch \
+            ../patches/bakasu-exynos9810-legacy-filename.patch
           do
             if git -C BakaSU apply --reverse --check "$PATCH" >/dev/null 2>&1; then
               echo "Already applied: $PATCH"
