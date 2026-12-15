@@ -4,12 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: Source branch to build
+        description: BakaSU source branch
         required: true
         default: new-bakasu
         type: choice
         options:
-          - New-DS-ACK-Exynos9810
           - new-bakasu
       device:
         description: Target device
@@ -18,11 +17,8 @@ on:
         type: choice
         options:
           - G960F
-          - G960N
           - G965F
-          - G965N
           - N960F
-          - N960N
       selinux:
         description: SELinux mode
         required: true
@@ -34,6 +30,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: exynos9810-bakasu-${{ inputs.device }}-${{ inputs.selinux }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -47,7 +47,7 @@ jobs:
       SELINUX_MODE: ${{ inputs.selinux }}
       SOURCE_BRANCH: ${{ inputs.branch }}
     steps:
-      - name: Checkout selected source branch
+      - name: Checkout selected BakaSU source branch
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.branch }}
@@ -55,72 +55,31 @@ jobs:
           submodules: recursive
           clean: true
 
-      - name: Prepare official BakaSU source and compatibility patches
-        if: inputs.branch == 'new-bakasu'
+      - name: Verify Apollo and official BakaSU source
         shell: bash
         run: |
           set -euo pipefail
-          BAKASU_PIN="963810b7a14406599ced98b8d64107921b01a951"
-
+          test -s apollo.sh
+          bash -n apollo.sh
           test -e BakaSU/.git
+          BAKASU_PIN="963810b7a14406599ced98b8d64107921b01a951"
           ACTUAL_PIN="$(git -C BakaSU rev-parse HEAD)"
           if [ "$ACTUAL_PIN" != "$BAKASU_PIN" ]; then
             echo "::error::Unexpected BakaSU commit: $ACTUAL_PIN (expected $BAKASU_PIN)"
             exit 1
           fi
-
-          if [ "$(git -C BakaSU rev-parse --is-shallow-repository)" = "true" ]; then
-            git -C BakaSU fetch --unshallow origin main
-          fi
-
-          test -f drivers/kernelsu/Kconfig
-
-          # Move BakaSU's SUSFS Kconfig option outside the hook-method choice.
-          # Match the complete section instead of relying on fragile patch line numbers.
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          path = Path("BakaSU/kernel/Kconfig")
-          data = path.read_text()
-          pattern = re.compile(r"(?ms)^config KSU_SUSFS\n.*?(?=^endchoice$)")
-          data, removed = pattern.subn("", data, count=1)
-          if removed != 1:
-              raise SystemExit(f"Expected one KSU_SUSFS choice entry, found {removed}")
-          replacement = """endchoice
-
-          config KSU_SUSFS
-          \tbool "Enable SUSFS support"
-          \tdepends on KSU && THREAD_INFO_IN_TASK && 64BIT
-          \tdefault n
-          \thelp
-          \t  Keep the existing kernel-side SUSFS integration enabled independently
-          \t  from the selected KernelSU syscall hook method.
-          """
-          data, inserted = re.subn(r"(?m)^endchoice$", replacement.rstrip(), data, count=1)
-          if inserted != 1 or len(re.findall(r"(?m)^config KSU_SUSFS\s*$", data)) != 1:
-              raise SystemExit("Failed to relocate KSU_SUSFS Kconfig entry safely")
-          path.write_text(data)
-          PY
-
-          PATCH="../patches/bakasu-exynos9810-legacy-filename.patch"
-          if git -C BakaSU apply --ignore-whitespace --recount --reverse --check "$PATCH" >/dev/null 2>&1; then
-            echo "Already applied: $PATCH"
-          else
-            git -C BakaSU apply --ignore-whitespace --recount --check "$PATCH"
-            git -C BakaSU apply --ignore-whitespace --recount "$PATCH"
-            echo "Applied: $PATCH"
-          fi
-
-          echo "BakaSU commit: $(git -C BakaSU rev-parse --short HEAD)"
-          git -C BakaSU status --short
+          test -s patches/bakasu-exynos9810-legacy-filename.patch
+          grep -q 'CR_BAKASU_SUSFS' apollo.sh
+          echo "Apollo build script verified."
+          echo "Official BakaSU commit: $ACTUAL_PIN"
 
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git libelf-dev \
-            libssl-dev lld make python3 python3-pip unzip zip
+          sudo apt-get install -y bc bison bsdiff build-essential ccache cpio curl \
+            flex gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git libelf-dev \
+            libncurses5-dev libssl-dev lld lz4 make python3 python3-pip unzip \
+            wget xz-utils zip zstd
 
       - name: Restore Google Clang cache
         id: clang-cache
@@ -134,6 +93,7 @@ jobs:
       - name: Install Google Clang 20.0.0 (R547379) on cache miss
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
+          set -euo pipefail
           mkdir -p toolchain/clang-r547379
           curl -fL --retry 3 \
             "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
@@ -142,7 +102,9 @@ jobs:
 
       - name: Verify Google Clang
         run: |
+          set -euo pipefail
           test -x toolchain/clang-r547379/bin/clang
+          test -d toolchain/clang-r547379/lib
           toolchain/clang-r547379/bin/clang --version
 
       - name: Save Google Clang cache
@@ -152,158 +114,77 @@ jobs:
           path: toolchain/clang-r547379
           key: exynos9810-google-clang-r547379-linux-v2
 
-      - name: Select device defconfig
-        id: config
-        shell: bash
-        run: |
-          case "$DEVICE" in
-            G960F|G960N) CODENAME="starlte" ;;
-            G965F|G965N) CODENAME="star2lte" ;;
-            N960F|N960N) CODENAME="crownlte" ;;
-            *) echo "::error::Unsupported device: $DEVICE"; exit 1 ;;
-          esac
-
-          mapfile -t CONFIGS < <(find arch/arm64/configs -maxdepth 1 -type f \
-            -iname "*${CODENAME}*defconfig" | sort)
-          if [ "${#CONFIGS[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one defconfig for $DEVICE ($CODENAME); found ${#CONFIGS[@]}"
-            printf '%s\n' "${CONFIGS[@]}"
-            exit 1
-          fi
-
-          DEFCONFIG="$(basename "${CONFIGS[0]}" _defconfig)"
-          echo "defconfig=$DEFCONFIG" >> "$GITHUB_OUTPUT"
-          echo "Using ${CONFIGS[0]}"
-
-      - name: Configure kernel and BakaSU
+      - name: Prepare Apollo compiler path
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
+          mkdir -p ../compiler
+          ln -sfn "$GITHUB_WORKSPACE/toolchain/clang-r547379" \
+            ../compiler/clang-20.0.0-r547379
+          test -x ../compiler/clang-20.0.0-r547379/bin/clang
+          test -d ../compiler/clang-20.0.0-r547379/lib
 
-          BASE_CONFIG="arch/arm64/configs/exynos9810_defconfig"
-          DEVICE_CONFIG="arch/arm64/configs/${{ steps.config.outputs.defconfig }}_defconfig"
-          REGION_CONFIG="arch/arm64/configs/eur_defconfig"
-          APOLLO_CONFIG="arch/arm64/configs/apollo_defconfig"
-          TEMP_CONFIG="arch/arm64/configs/ci_tmp_defconfig"
-
-          for CONFIG in "$BASE_CONFIG" "$DEVICE_CONFIG" "$REGION_CONFIG" "$APOLLO_CONFIG"; do
-            test -s "$CONFIG" || { echo "::error::Missing config fragment: $CONFIG"; exit 1; }
-          done
-
-          cat "$BASE_CONFIG" "$DEVICE_CONFIG" "$REGION_CONFIG" "$APOLLO_CONFIG" > "$TEMP_CONFIG"
-
-          if [ "$SELINUX_MODE" = "Permissive" ]; then
-            echo "CONFIG_ALWAYS_PERMISSIVE=y" >> "$TEMP_CONFIG"
-          else
-            echo "# CONFIG_ALWAYS_PERMISSIVE is not set" >> "$TEMP_CONFIG"
-          fi
-
-          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
-            cat >> "$TEMP_CONFIG" <<'EOF'
-          CONFIG_KSU=y
-          CONFIG_KSU_MANUAL_HOOK=y
-          CONFIG_KSU_SUSFS=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y
-          CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
-          EOF
-          fi
-
-          make LLVM=1 ARCH=arm64 ci_tmp_defconfig
-          rm -f "$TEMP_CONFIG"
-
-          if [ "$SELINUX_MODE" = "Permissive" ]; then
-            scripts/config --enable ALWAYS_PERMISSIVE
-          else
-            scripts/config --disable ALWAYS_PERMISSIVE
-          fi
-
-          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
-            scripts/config --enable KSU
-            scripts/config --enable KSU_MANUAL_HOOK
-            scripts/config --enable KSU_SUSFS
-            scripts/config --enable KSU_MANUAL_HOOK_AUTO_SETUID_HOOK
-            scripts/config --enable KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
-            scripts/config --enable KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
-          fi
-
-          make LLVM=1 ARCH=arm64 olddefconfig
-
-          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
-            grep -qx 'CONFIG_KSU=y' .config
-            grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
-            grep -qx 'CONFIG_KSU_SUSFS=y' .config
-            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y' .config
-            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y' .config
-            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y' .config
-          fi
-
-          if [ "$SELINUX_MODE" = "Permissive" ]; then
-            grep -qx 'CONFIG_ALWAYS_PERMISSIVE=y' .config
-          else
-            if grep -q '^CONFIG_ALWAYS_PERMISSIVE=y' .config; then
-              echo "::error::Enforcing build unexpectedly enables ALWAYS_PERMISSIVE"
-              exit 1
-            fi
-          fi
-
-          grep -E '^(CONFIG_KSU|CONFIG_KSU_MANUAL_HOOK|CONFIG_KSU_SUSFS|CONFIG_ALWAYS_PERMISSIVE)=' .config || true
-
-      - name: Build kernel
+      - name: Build kernel and boot image with Apollo
         shell: bash
         run: |
           set -euo pipefail
-          set -o pipefail
-          export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
-          export CC=clang
-          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export BAKASU_SUSFS=n
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
 
-          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
-            make -j"$(nproc)" LLVM=1 LD=ld.lld ARCH=arm64 \
-              CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
-              CROSS_COMPILE="$CROSS_COMPILE" \
-              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              KSU_TAG_NAME=main-963810b KSU_COMMIT_SHA=963810b7 \
-              2>&1 | tee build.log
-          else
-            make -j"$(nproc)" LLVM=1 ARCH=arm64 \
-              CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
-              CROSS_COMPILE="$CROSS_COMPILE" \
-              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-              2>&1 | tee build.log
-          fi
+          case "$DEVICE" in
+            G960F) TARGET=1 ;;
+            G965F) TARGET=2 ;;
+            N960F) TARGET=3 ;;
+            *) echo "::error::Unsupported device: $DEVICE"; exit 1 ;;
+          esac
 
-      - name: Prepare named kernel image
+          case "$SELINUX_MODE" in
+            Permissive) SELINUX=1 ;;
+            Enforcing) SELINUX=2 ;;
+            *) echo "::error::Unsupported SELinux mode: $SELINUX_MODE"; exit 1 ;;
+          esac
+
+          echo "Apollo target: $DEVICE (target $TARGET)"
+          echo "SELinux mode: $SELINUX_MODE"
+          echo "BakaSU-only stage: SUSFS disabled"
+          printf '%s\n' "$TARGET" 4 "$SELINUX" y n | bash apollo.sh 2>&1 | tee build.log
+
+      - name: Verify Apollo DTB and boot image outputs
+        id: package
+        shell: bash
         run: |
-          IMAGE="arch/arm64/boot/Image"
-          if [ ! -s "$IMAGE" ]; then
-            echo "::error::Expected kernel image not found: $IMAGE"
-            find arch/arm64/boot -maxdepth 2 -type f -print
+          set -euo pipefail
+          grep -q "DTB Compiled at" build.log
+          mapfile -t IMAGES < <(find Apollo/Product -maxdepth 1 -type f \
+            -name "DS-ACK-V1.16-${DEVICE}-*.img" -size +0c -print)
+          if [ "${#IMAGES[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one Apollo boot image for $DEVICE; found ${#IMAGES[@]}"
+            printf '%s\n' "${IMAGES[@]}"
             exit 1
           fi
+          IMAGE="${IMAGES[0]}"
+          test -s "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "Verified boot image: $IMAGE"
+          ls -lh "$IMAGE"
 
-          OUTPUT="DS-ACK-V1.16-${DEVICE}-BakaSU#${GITHUB_RUN_NUMBER}.img"
-          cp "$IMAGE" "$OUTPUT"
-          echo "Kernel image: $OUTPUT"
-          ls -lh "$OUTPUT"
-
-      - name: Publish direct IMG download
+      - name: Publish boot image
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: BakaSU-${{ inputs.device }}-run-${{ github.run_number }}-${{ github.run_id }}
+          tag_name: BakaSU-${{ inputs.device }}-${{ inputs.selinux }}-${{ github.run_number }}-${{ github.run_id }}
           name: "DS-ACK-V1.16-${{ inputs.device }}-BakaSU #${{ github.run_number }} (${{ inputs.selinux }})"
           body: |
-            Exynos9810 BakaSU kernel build.
+            Exynos9810 BakaSU-only validation build.
 
             Device: ${{ inputs.device }}
             Source branch: ${{ inputs.branch }}
-            SELinux selection: ${{ inputs.selinux }}
+            SELinux: ${{ inputs.selinux }}
+            Compiler: Google Clang 20.0.0 - R547379
             BakaSU commit: 963810b7a14406599ced98b8d64107921b01a951
-            Existing kernel-side SUSFS: v2.2.0 (unchanged)
+            SUSFS: Disabled for the initial BakaSU driver validation stage.
+            DTB generation: Existing Apollo build path; DTS/DTSI sources unchanged.
             Workflow run: #${{ github.run_number }}
-          files: DS-ACK-V1.16-${{ inputs.device }}-BakaSU#${{ github.run_number }}.img
+          files: ${{ steps.package.outputs.image }}
           fail_on_unmatched_files: true
           make_latest: false
