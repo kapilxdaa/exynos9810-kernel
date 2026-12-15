@@ -6,12 +6,12 @@ on:
       branch:
         description: Source branch to build
         required: true
-        default: new-bakasu
+        default: choice
         type: string
       device:
         description: Target device
         required: true
-        default: G965F
+        default: choice
         type: choice
         options:
           - G960F
