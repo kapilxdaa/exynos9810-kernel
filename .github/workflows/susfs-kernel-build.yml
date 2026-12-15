@@ -1,4 +1,4 @@
-name: BakaSu-Susfs
+name: BakaSU-Susfs
 
 on:
   workflow_dispatch:
