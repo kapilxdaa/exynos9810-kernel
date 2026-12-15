@@ -3,9 +3,17 @@ name: KSU-SUSFS
 on:
   workflow_dispatch:
     inputs:
-      source_branch:
-        description: "Branch containing the kernel source to build"
+      build_from:
+        description: "Choose which branch to build"
         required: true
+        default: "Source branch"
+        type: choice
+        options:
+          - Default branch
+          - Source branch
+      source_branch:
+        description: "Source branch (used when Source branch is selected)"
+        required: false
         default: "KSU-Susfs-2.3.0"
         type: string
       device:
@@ -48,7 +56,7 @@ jobs:
       - name: Checkout selected source branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_branch }}
+          ref: ${{ inputs.build_from == 'Default branch' && github.event.repository.default_branch || inputs.source_branch }}
           submodules: recursive
           fetch-depth: 0
 
@@ -94,8 +102,13 @@ jobs:
           test -d KernelSU-Next
           test -f patches/kernelsu-next-v3.4.2-exynos9810.patch
           test -f include/linux/susfs.h
-          git -C KernelSU-Next rev-parse --verify HEAD
-          grep -q 'CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23' apollo.sh
+          KSU_SUBMODULE_HEAD="$(git -C KernelSU-Next rev-parse --verify HEAD)"
+          EXPECTED_KSU_PIN="b933b1f728116a456fbebf27b6a8772a640cdf23"
+          if [[ "$KSU_SUBMODULE_HEAD" != "$EXPECTED_KSU_PIN" ]]; then
+            echo "KernelSU-Next pin mismatch: expected $EXPECTED_KSU_PIN, got $KSU_SUBMODULE_HEAD"
+            exit 1
+          fi
+          grep -q "CR_KSU_PIN=$EXPECTED_KSU_PIN" apollo.sh
 
       - name: Build kernel with Apollo
         shell: bash
