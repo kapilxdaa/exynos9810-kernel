@@ -48,6 +48,7 @@ jobs:
         with:
           ref: ${{ inputs.branch }}
           fetch-depth: 1
+          submodules: recursive
           clean: true
 
       - name: Install build dependencies
