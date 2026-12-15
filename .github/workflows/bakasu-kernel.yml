@@ -15,8 +15,11 @@ on:
         type: choice
         options:
           - G960F
+          - G960N
           - G965F
+          - G965N
           - N960F
+          - N960N
       selinux:
         description: SELinux mode
         required: true
@@ -89,9 +92,9 @@ jobs:
         shell: bash
         run: |
           case "$DEVICE" in
-            G960F) CODENAME="crownlte" ;;
-            G965F) CODENAME="star2lte" ;;
-            N960F) CODENAME="crownqlte" ;;
+            G960F|G960N) CODENAME="starlte" ;;
+            G965F|G965N) CODENAME="star2lte" ;;
+            N960F|N960N) CODENAME="crownlte" ;;
             *) echo "::error::Unsupported device: $DEVICE"; exit 1 ;;
           esac
 
