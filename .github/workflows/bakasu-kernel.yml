@@ -62,6 +62,10 @@ jobs:
           test -s apollo.sh
           bash -n apollo.sh
           test -e BakaSU/.git
+          if [ -f "$(git -C BakaSU rev-parse --git-path shallow)" ]; then
+            echo "BakaSU submodule is shallow; fetching full history for the correct driver version code."
+            git -C BakaSU fetch --unshallow origin
+          fi
           BAKASU_PIN="963810b7a14406599ced98b8d64107921b01a951"
           ACTUAL_PIN="$(git -C BakaSU rev-parse HEAD)"
           if [ "$ACTUAL_PIN" != "$BAKASU_PIN" ]; then
@@ -71,9 +75,14 @@ jobs:
           test -s patches/bakasu-exynos9810-legacy-filename.patch
           grep -q 'CR_BAKASU_SUSFS' apollo.sh
           grep -q 'CR_BAKASU_TAG=v4.2.0-rc3' apollo.sh
-          grep -q 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%"' apollo.sh
+          grep -q 'CONFIG_KSU_MULTI_MANAGER_SUPPORT=y' apollo.sh
+          grep -q 'CONFIG_KSU_FULL_NAME_FORMAT="V4.2.0-rc3-%COMMIT_SHA%"' apollo.sh
           echo "Apollo build script verified."
+          BAKASU_COMMIT_COUNT="$(git -C BakaSU rev-list --count HEAD)"
+          BAKASU_VERSION_CODE="$((30000 + BAKASU_COMMIT_COUNT + 700))"
           echo "Official BakaSU commit: $ACTUAL_PIN"
+          echo "BakaSU full-history commit count: $BAKASU_COMMIT_COUNT"
+          echo "Expected BakaSU driver version code: $BAKASU_VERSION_CODE/6"
 
       - name: Install build dependencies
         run: |
@@ -151,6 +160,7 @@ jobs:
           echo "SELinux mode: $SELINUX_MODE"
           echo "BakaSU-only stage: SUSFS disabled"
           printf '%s\n' "$TARGET" 4 "$SELINUX" y n | bash apollo.sh 2>&1 | tee build.log
+          grep -q "Supported Managers: KernelSU Official, KOWSU, BakaSU" build.log
 
       - name: Verify Apollo DTB and boot image outputs
         id: package
