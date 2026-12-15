@@ -30,7 +30,7 @@ on:
           - Permissive
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -152,10 +152,18 @@ jobs:
           echo "Kernel image: $OUTPUT"
           ls -lh "$OUTPUT"
 
-      - name: Upload kernel image
-        uses: actions/upload-artifact@v4
+      - name: Publish direct IMG download
+        uses: softprops/action-gh-release@v2
         with:
-          name: DS-ACK-V1.16-${{ inputs.device }}-BakaSU
-          path: DS-ACK-V1.16-${{ inputs.device }}-BakaSU#${{ github.run_number }}.img
-          if-no-files-found: error
-          retention-days: 14
+          tag_name: BakaSU-${{ inputs.device }}-run-${{ github.run_number }}-${{ github.run_id }}
+          name: DS-ACK-V1.16-${{ inputs.device }}-BakaSU #${{ github.run_number }} (${{ inputs.selinux }})
+          body: |
+            Exynos9810 BakaSU kernel build.
+
+            Device: ${{ inputs.device }}
+            Source branch: ${{ inputs.branch }}
+            SELinux selection: ${{ inputs.selinux }}
+            Workflow run: #${{ github.run_number }}
+          files: DS-ACK-V1.16-${{ inputs.device }}-BakaSU#${{ github.run_number }}.img
+          fail_on_unmatched_files: true
+          make_latest: false
