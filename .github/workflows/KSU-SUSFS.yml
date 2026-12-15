@@ -6,7 +6,7 @@ on:
       source_branch:
         description: "Choose which branch to build"
         required: true
-        default: "KSU-Susfs-2.3.0"
+        default: "KSU-SUSFS-V2"
         type: string
       device:
         description: "Select target device"
