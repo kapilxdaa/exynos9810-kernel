@@ -1,4 +1,4 @@
-name: Exynos9810 BakaSU-SUSFS Kernel
+name: BakaSu-Susfs
 
 on:
   workflow_dispatch:
