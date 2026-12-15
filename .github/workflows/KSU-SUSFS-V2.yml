@@ -72,8 +72,16 @@ jobs:
         run: |
           set -euo pipefail
           TOOLCHAIN="$GITHUB_WORKSPACE/compiler/clang-20.0.0-r547379"
-          mkdir -p "$TOOLCHAIN" "$GITHUB_WORKSPACE/../compiler"
-          ln -sfn "$GITHUB_WORKSPACE/compiler" "$GITHUB_WORKSPACE/../compiler"
+          mkdir -p "$TOOLCHAIN"
+          COMPILER_ROOT="$GITHUB_WORKSPACE/../compiler"
+          if [[ -L "$COMPILER_ROOT" ]]; then
+            rm "$COMPILER_ROOT"
+          elif [[ -e "$COMPILER_ROOT" ]]; then
+            echo "Refusing to replace existing non-symlink path: $COMPILER_ROOT"
+            exit 1
+          fi
+          ln -s "$GITHUB_WORKSPACE/compiler" "$COMPILER_ROOT"
+          test -d "$COMPILER_ROOT/clang-20.0.0-r547379"
 
           if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
             rm -rf "$TOOLCHAIN"
