@@ -70,6 +70,8 @@ jobs:
           fi
           test -s patches/bakasu-exynos9810-legacy-filename.patch
           grep -q 'CR_BAKASU_SUSFS' apollo.sh
+          grep -q 'CR_BAKASU_TAG=v4.2.0-rc3' apollo.sh
+          grep -q 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%"' apollo.sh
           echo "Apollo build script verified."
           echo "Official BakaSU commit: $ACTUAL_PIN"
 
@@ -182,6 +184,7 @@ jobs:
             SELinux: ${{ inputs.selinux }}
             Compiler: Google Clang 20.0.0 - R547379
             BakaSU commit: 963810b7a14406599ced98b8d64107921b01a951
+            BakaSU version label: v4.2.0-rc3
             SUSFS: Disabled for the initial BakaSU driver validation stage.
             DTB generation: Existing Apollo build path; DTS/DTSI sources unchanged.
             Workflow run: #${{ github.run_number }}
