@@ -1,0 +1,163 @@
+name: Exynos9810 BakaSU-SUSFS Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Kernel source branch to build
+        required: true
+        default: new-bakasu
+        type: string
+      device:
+        description: Target device
+        required: true
+        type: choice
+        options:
+          - all
+          - G960F
+          - G965F
+          - N960F
+        default: all
+      selinux_mode:
+        description: SELinux mode
+        required: true
+        type: choice
+        options:
+          - Enforcing
+          - Permissive
+        default: Enforcing
+      clean_build:
+        description: Clean before compiling
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exynos9810-bakasu-susfs-${{ inputs.source_branch }}-${{ inputs.device }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      TZ: Asia/Kolkata
+      BAKASU_SUSFS: y
+      SOURCE_BRANCH: ${{ inputs.source_branch }}
+      DEVICE_CHOICE: ${{ inputs.device }}
+      SELINUX_CHOICE: ${{ inputs.selinux_mode }}
+      CLEAN_CHOICE: ${{ inputs.clean_build }}
+    steps:
+      - name: Checkout selected source branch and submodules
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          path: kernel
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison bsdiff build-essential cpio flex git libelf-dev libncurses5-dev libssl-dev lz4 python3 unzip wget xz-utils zip zstd
+
+      - name: Restore Google Clang 20.0.0-r547379 cache
+        id: clang-cache
+        uses: actions/cache@v4
+        with:
+          path: compiler/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-v1
+
+      - name: Download Google Clang 20.0.0-r547379
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p compiler/clang-20.0.0-r547379
+          curl -fL --retry 3 'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz' | tar -xzf - -C compiler/clang-20.0.0-r547379
+          test -x compiler/clang-20.0.0-r547379/bin/clang
+          test -d compiler/clang-20.0.0-r547379/lib
+
+      - name: Verify BakaSU and SUSFS 2.3.0 integration
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          test "$(git -C BakaSU rev-parse HEAD)" = "963810b7a14406599ced98b8d64107921b01a951"
+          grep -Fq '#define SUSFS_VERSION "v2.3.0"' include/linux/susfs.h
+          test -s fs/susfs.c
+          test -s include/linux/susfs_def.h
+          grep -q 'CONFIG_KSU_SUSFS=y' apollo.sh
+          grep -q 'KSU_SUSFS_PRIORITY_UID_FILTER' apollo.sh
+          grep -q 'ksu_handle_setresuid' kernel/sys.c
+          grep -q 'ksu_handle_execveat' fs/exec.c
+          grep -q 'ksu_handle_faccessat' fs/open.c
+          grep -q 'ksu_handle_sys_read' fs/read_write.c
+          grep -q 'ksu_handle_stat' fs/stat.c
+          grep -q 'ksu_handle_vfs_fstat' fs/stat.c
+          grep -q 'ksu_handle_sys_reboot' kernel/reboot.c
+          grep -q 'ksu_handle_input_handle_event' drivers/input/input.c
+          bash -n apollo.sh
+
+      - name: Build selected device or all-device ZIP
+        working-directory: kernel
+        env:
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+
+          case "$DEVICE_CHOICE" in
+            all)   target=7 ;;
+            G960F) target=1 ;;
+            G965F) target=2 ;;
+            N960F) target=3 ;;
+            *) echo "Unsupported device: $DEVICE_CHOICE"; exit 1 ;;
+          esac
+
+          case "$SELINUX_CHOICE" in
+            Enforcing)  selinux=2 ;;
+            Permissive) selinux=1 ;;
+            *) echo "Unsupported SELinux mode: $SELINUX_CHOICE"; exit 1 ;;
+          esac
+
+          if [ "$CLEAN_CHOICE" = "true" ]; then
+            clean=y
+          else
+            clean=n
+          fi
+
+          build_inputs=("$target" 4 "$selinux" y "$clean")
+          if [ "$target" = "7" ]; then
+            build_inputs+=(y)
+          fi
+
+          printf '%s\n' "${build_inputs[@]}" | bash apollo.sh
+
+          mkdir -p Apollo/Product
+          image_count=0
+          while IFS= read -r -d '' image; do
+            mv -- "$image" "${image%.img}-workflow-${GITHUB_RUN_NUMBER}.img"
+            image_count=$((image_count + 1))
+          done < <(find Apollo/Product -maxdepth 1 -type f -name '*.img' -print0)
+
+          if [ "$target" = "7" ]; then
+            compgen -G 'Apollo/Product/*.zip' >/dev/null || {
+              echo "All-device ZIP was not generated."
+              exit 1
+            }
+          else
+            [ "$image_count" -gt 0 ] || {
+              echo "Device boot image was not generated."
+              exit 1
+            }
+          fi
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-V1.16-${{ inputs.device }}-${{ inputs.selinux_mode }}-BakaSU-SUSFS-workflow-${{ github.run_number }}
+          path: |
+            kernel/Apollo/Product/*.img
+            kernel/Apollo/Product/*.zip
+          if-no-files-found: error
+          retention-days: 14
