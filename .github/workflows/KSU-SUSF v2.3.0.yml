@@ -135,7 +135,7 @@ jobs:
           esac
 
           if [ "$TARGET_OPT" = "7" ]; then
-            printf '%s\n' "$TARGET_OPT" 4 "$SELINUX_OPT" y "$CLEAN_OPT" y | bash apollo.sh
+            printf '%s\n' "$TARGET_OPT" "$SELINUX_OPT" y "$CLEAN_OPT" y | bash apollo.sh
             ZIP="Apollo/Product/DS-ACK-V1.16-$(date +%d.%m.%Y)-KernelSU-Susfs.zip"
             test -s "$ZIP"
             unzip -tq "$ZIP"
@@ -150,7 +150,7 @@ jobs:
               exit 1
             fi
           else
-            printf '%s\n' "$TARGET_OPT" 4 "$SELINUX_OPT" y "$CLEAN_OPT" | bash apollo.sh
+            printf '%s\n' "$TARGET_OPT" "$SELINUX_OPT" y "$CLEAN_OPT" | bash apollo.sh
             IMG="Apollo/Product/DS-ACK-V1.16-${DEV_INPUT}-KSU-Susfs-#${GITHUB_RUN_NUMBER}.img"
             test -s "$IMG"
           fi
