@@ -54,22 +54,35 @@ jobs:
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git libelf-dev \
             libssl-dev lld make python3 python3-pip unzip zip
 
-      - name: Restore Clang cache
-        uses: actions/cache@v4
+      - name: Restore Google Clang cache
+        id: clang-cache
+        uses: actions/cache/restore@v4
         with:
           path: toolchain/clang-r547379
-          key: exynos9810-google-clang-r547379-v1
+          key: exynos9810-google-clang-r547379-linux-v2
+          restore-keys: |
+            exynos9810-google-clang-r547379-linux-
 
-      - name: Install Google Clang 20.0.0 (R547379)
+      - name: Install Google Clang 20.0.0 (R547379) on cache miss
+        if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
-          if [ ! -x toolchain/clang-r547379/bin/clang ]; then
-            mkdir -p toolchain/clang-r547379
-            curl -fL --retry 3 \
-              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
-              -o /tmp/clang-r547379.tar.gz
-            tar -xzf /tmp/clang-r547379.tar.gz -C toolchain/clang-r547379
-          fi
+          mkdir -p toolchain/clang-r547379
+          curl -fL --retry 3 \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+            -o /tmp/clang-r547379.tar.gz
+          tar -xzf /tmp/clang-r547379.tar.gz -C toolchain/clang-r547379
+
+      - name: Verify Google Clang
+        run: |
+          test -x toolchain/clang-r547379/bin/clang
           toolchain/clang-r547379/bin/clang --version
+
+      - name: Save Google Clang cache
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: toolchain/clang-r547379
+          key: exynos9810-google-clang-r547379-linux-v2
 
       - name: Select device defconfig
         id: config
