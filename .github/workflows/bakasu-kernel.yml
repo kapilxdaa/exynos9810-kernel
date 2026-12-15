@@ -29,7 +29,7 @@ on:
           - Permissive
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: exynos9810-bakasu-${{ inputs.device }}-${{ inputs.selinux }}
@@ -171,23 +171,10 @@ jobs:
           echo "Verified boot image: $IMAGE"
           ls -lh "$IMAGE"
 
-      - name: Publish boot image
-        uses: softprops/action-gh-release@v2
+      - name: Upload boot image artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: BakaSU-${{ inputs.device }}-${{ inputs.selinux }}-${{ github.run_number }}-${{ github.run_id }}
-          name: "DS-ACK-V1.16-${{ inputs.device }}-BakaSU #${{ github.run_number }} (${{ inputs.selinux }})"
-          body: |
-            Exynos9810 BakaSU-only validation build.
-
-            Device: ${{ inputs.device }}
-            Source branch: ${{ inputs.branch }}
-            SELinux: ${{ inputs.selinux }}
-            Compiler: Google Clang 20.0.0 - R547379
-            BakaSU commit: 963810b7a14406599ced98b8d64107921b01a951
-            BakaSU version label: v4.2.0-rc3
-            SUSFS: Disabled for the initial BakaSU driver validation stage.
-            DTB generation: Existing Apollo build path; DTS/DTSI sources unchanged.
-            Workflow run: #${{ github.run_number }}
-          files: ${{ steps.package.outputs.image }}
-          fail_on_unmatched_files: true
-          make_latest: false
+          name: DS-ACK-V1.16-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU
+          path: ${{ steps.package.outputs.image }}
+          if-no-files-found: error
+          retention-days: 14
