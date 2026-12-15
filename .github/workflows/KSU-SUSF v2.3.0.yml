@@ -2,23 +2,13 @@ name: KSU-SUSF v2.3.0
 
 on:
   push:
-    branches: ["New-DS-ACK-Exynos9810"]
-    paths:
-      - 'apollo.sh'
-      - '.github/workflows/KSU-SUSF v2.3.0.yml'
-      - 'Apollo/kernelzip/**'
-      - 'patches/**'
-      - 'fs/**'
-      - 'include/linux/susfs*'
-      - 'kernel/**'
-      - 'mm/**'
-      - 'security/selinux/**'
+    branches: ["KSU-Susfs-2.3.0"]
   workflow_dispatch:
     inputs:
       source_branch:
         description: 'Branch source to build from'
         required: true
-        default: 'New-DS-ACK-Exynos9810'
+        default: 'KSU-Susfs-2.3.0'
         type: string
       device:
         description: 'Select target device or ALL for all 6 devices'
@@ -90,6 +80,13 @@ jobs:
           mkdir -p compiler/clang-20.0.0-r547379
           curl -fL --retry 3 'https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz' | tar -xzf - -C compiler/clang-20.0.0-r547379
           test -x compiler/clang-20.0.0-r547379/bin/clang
+          test -d compiler/clang-20.0.0-r547379/lib
+
+      - name: Verify cached or downloaded Clang toolchain
+        run: |
+          set -euxo pipefail
+          test -x compiler/clang-20.0.0-r547379/bin/clang
+          test -x compiler/clang-20.0.0-r547379/bin/ld.lld
           test -d compiler/clang-20.0.0-r547379/lib
 
       - name: Verify SUSFS and KernelSU integration
