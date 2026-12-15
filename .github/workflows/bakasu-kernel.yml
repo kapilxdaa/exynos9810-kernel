@@ -8,6 +8,9 @@ on:
         required: true
         default: new-bakasu
         type: choice
+        options:
+          - New-DS-ACK-Exynos9810
+          - new-bakasu
       device:
         description: Target device
         required: true
