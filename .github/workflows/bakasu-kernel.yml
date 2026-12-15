@@ -63,8 +63,14 @@ jobs:
           bash -n apollo.sh
           test -e BakaSU/.git
           if [ -f "$(git -C BakaSU rev-parse --git-path shallow)" ]; then
-            echo "BakaSU submodule is shallow; fetching full history for the correct driver version code."
-            git -C BakaSU fetch --unshallow origin
+            echo "BakaSU submodule is shallow; fetching full history and tags."
+            git -C BakaSU fetch --unshallow --tags origin
+          else
+            git -C BakaSU fetch --tags origin
+          fi
+          if [ -f "$(git -C BakaSU rev-parse --git-path shallow)" ]; then
+            echo "::error::BakaSU Git history is still shallow after fetch."
+            exit 1
           fi
           BAKASU_PIN="963810b7a14406599ced98b8d64107921b01a951"
           ACTUAL_PIN="$(git -C BakaSU rev-parse HEAD)"
@@ -74,13 +80,17 @@ jobs:
           fi
           test -s patches/bakasu-exynos9810-legacy-filename.patch
           grep -q 'CR_BAKASU_SUSFS' apollo.sh
-          grep -q 'CR_BAKASU_TAG=v4.2.0-rc3' apollo.sh
+          grep -q 'describe --tags --abbrev=0 HEAD' apollo.sh
+          grep -q 'rev-parse --short=7 HEAD' apollo.sh
           grep -q 'CONFIG_KSU_MULTI_MANAGER_SUPPORT=y' apollo.sh
-          grep -q 'CONFIG_KSU_FULL_NAME_FORMAT="V4.2.0-rc3-%COMMIT_SHA%"' apollo.sh
+          grep -q 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%(%KSU_VERSION%/6)"' apollo.sh
           echo "Apollo build script verified."
+          BAKASU_TAG="$(git -C BakaSU describe --tags --abbrev=0 HEAD)"
+          BAKASU_SHORT_SHA="$(git -C BakaSU rev-parse --short=7 HEAD)"
           BAKASU_COMMIT_COUNT="$(git -C BakaSU rev-list --count HEAD)"
           BAKASU_VERSION_CODE="$((30000 + BAKASU_COMMIT_COUNT + 700))"
           echo "Official BakaSU commit: $ACTUAL_PIN"
+          echo "BakaSU display version: $BAKASU_TAG-$BAKASU_SHORT_SHA($BAKASU_VERSION_CODE/6)"
           echo "BakaSU full-history commit count: $BAKASU_COMMIT_COUNT"
           echo "Expected BakaSU driver version code: $BAKASU_VERSION_CODE/6"
 
