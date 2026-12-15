@@ -83,19 +83,19 @@ jobs:
 
           path = Path("BakaSU/kernel/Kconfig")
           data = path.read_text()
-          pattern = re.compile(r"(?ms)^config KSU_SUSFS\\n.*?(?=^endchoice$)")
+          pattern = re.compile(r"(?ms)^config KSU_SUSFS\n.*?(?=^endchoice$)")
           data, removed = pattern.subn("", data, count=1)
           if removed != 1:
               raise SystemExit(f"Expected one KSU_SUSFS choice entry, found {removed}")
           replacement = """endchoice
 
           config KSU_SUSFS
-          \\tbool "Enable SUSFS support"
-          \\tdepends on KSU && THREAD_INFO_IN_TASK && 64BIT
-          \\tdefault n
-          \\thelp
-          \\t  Keep the existing kernel-side SUSFS integration enabled independently
-          \\t  from the selected KernelSU syscall hook method.
+          \tbool "Enable SUSFS support"
+          \tdepends on KSU && THREAD_INFO_IN_TASK && 64BIT
+          \tdefault n
+          \thelp
+          \t  Keep the existing kernel-side SUSFS integration enabled independently
+          \t  from the selected KernelSU syscall hook method.
           """
           data, inserted = re.subn(r"(?m)^endchoice$", replacement.rstrip(), data, count=1)
           if inserted != 1 or data.count("config KSU_SUSFS") != 1:
