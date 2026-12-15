@@ -7,7 +7,6 @@ on:
         description: Source branch to build
         required: true
         default: new-bakasu
-        type: string
         type: choice
       device:
         description: Target device
