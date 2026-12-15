@@ -3,17 +3,9 @@ name: KSU-SUSFS
 on:
   workflow_dispatch:
     inputs:
-      build_from:
+      source_branch:
         description: "Choose which branch to build"
         required: true
-        default: "Source branch"
-        type: choice
-        options:
-          - Default branch
-          - Source branch
-      source_branch:
-        description: "Source branch (used when Source branch is selected)"
-        required: false
         default: "KSU-Susfs-2.3.0"
         type: string
       device:
@@ -25,6 +17,7 @@ on:
           - G960F
           - G965F
           - N960F
+          - All 3 devices
       selinux:
         description: "SELinux mode"
         required: true
@@ -56,7 +49,7 @@ jobs:
       - name: Checkout selected source branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.build_from == 'Default branch' && github.event.repository.default_branch || inputs.source_branch }}
+          ref: ${{ inputs.source_branch }}
           submodules: recursive
           fetch-depth: 0
 
@@ -120,13 +113,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          case "$DEVICE" in
-            G960F) DEVICE_TARGET=1 ;;
-            G965F) DEVICE_TARGET=2 ;;
-            N960F) DEVICE_TARGET=3 ;;
-            *) echo "Unsupported device: $DEVICE"; exit 1 ;;
-          esac
-
           case "$SELINUX" in
             Enforcing) SELINUX_TARGET=2 ;;
             Permissive) SELINUX_TARGET=1 ;;
@@ -139,10 +125,26 @@ jobs:
             CLEAN_TARGET=n
           fi
 
-          printf '%s\n%s\ny\n%s\n' \
-            "$DEVICE_TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+          build_device() {
+            local device_target="$1"
+            echo "Starting Apollo build for target $device_target"
+            printf '%s\n%s\ny\n%s\n' \
+              "$device_target" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+          }
 
-      - name: Upload kernel image
+          case "$DEVICE" in
+            G960F) build_device 1 ;;
+            G965F) build_device 2 ;;
+            N960F) build_device 3 ;;
+            "All 3 devices")
+              build_device 1
+              build_device 2
+              build_device 3
+              ;;
+            *) echo "Unsupported device selection: $DEVICE"; exit 1 ;;
+          esac
+
+      - name: Upload kernel images
         uses: actions/upload-artifact@v4
         with:
           name: DS-ACK-V1.16-${{ inputs.device }}-${{ inputs.selinux }}-KSU-SUSFS
