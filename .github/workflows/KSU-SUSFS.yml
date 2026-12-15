@@ -1,0 +1,138 @@
+name: KSU-SUSFS
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch containing the kernel source to build"
+        required: true
+        default: "KSU-Susfs-2.3.0"
+        type: string
+      device:
+        description: "Select target device"
+        required: true
+        default: "G965F"
+        type: choice
+        options:
+          - G960F
+          - G965F
+          - N960F
+      selinux:
+        description: "SELinux mode"
+        required: true
+        default: "Enforcing"
+        type: choice
+        options:
+          - Enforcing
+          - Permissive
+      clean_build:
+        description: "Run clean build (clean + mrproper)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ksu-susfs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.device }} (${{ inputs.selinux }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout selected source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl device-tree-compiler flex \
+            git libelf-dev libncurses-dev libssl-dev lz4 python3 rsync \
+            unzip zip zlib1g-dev
+
+      - name: Restore Google Clang cache
+        uses: actions/cache@v4
+        with:
+          path: compiler/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-v1
+
+      - name: Prepare Google Clang 20.0.0-r547379
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$GITHUB_WORKSPACE/compiler/clang-20.0.0-r547379"
+          mkdir -p "$TOOLCHAIN" "$GITHUB_WORKSPACE/../compiler"
+          ln -sfn "$GITHUB_WORKSPACE/compiler" "$GITHUB_WORKSPACE/../compiler"
+
+          if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
+            rm -rf "$TOOLCHAIN"
+            mkdir -p "$TOOLCHAIN"
+            curl -fL --retry 3 --retry-delay 5 \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+              -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C "$TOOLCHAIN"
+          fi
+
+          test -x "$TOOLCHAIN/bin/clang"
+          test -d "$TOOLCHAIN/lib"
+          "$TOOLCHAIN/bin/clang" --version
+
+      - name: Validate KernelSU-Next submodule and SUSFS sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d KernelSU-Next
+          test -f patches/kernelsu-next-v3.4.2-exynos9810.patch
+          test -f include/linux/susfs.h
+          git -C KernelSU-Next rev-parse --verify HEAD
+          grep -q 'CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23' apollo.sh
+
+      - name: Build kernel with Apollo
+        shell: bash
+        env:
+          DEVICE: ${{ inputs.device }}
+          SELINUX: ${{ inputs.selinux }}
+          CLEAN_BUILD: ${{ inputs.clean_build }}
+          TERM: xterm
+        run: |
+          set -euo pipefail
+
+          case "$DEVICE" in
+            G960F) DEVICE_TARGET=1 ;;
+            G965F) DEVICE_TARGET=2 ;;
+            N960F) DEVICE_TARGET=3 ;;
+            *) echo "Unsupported device: $DEVICE"; exit 1 ;;
+          esac
+
+          case "$SELINUX" in
+            Enforcing) SELINUX_TARGET=2 ;;
+            Permissive) SELINUX_TARGET=1 ;;
+            *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
+          esac
+
+          if [[ "$CLEAN_BUILD" == "true" ]]; then
+            CLEAN_TARGET=y
+          else
+            CLEAN_TARGET=n
+          fi
+
+          printf '%s\n%s\ny\n%s\n' \
+            "$DEVICE_TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+
+      - name: Upload kernel image
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-V1.16-${{ inputs.device }}-${{ inputs.selinux }}-KSU-SUSFS
+          path: Apollo/Product/*.img
+          if-no-files-found: error
+          retention-days: 14
