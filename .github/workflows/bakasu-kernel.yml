@@ -98,7 +98,7 @@ jobs:
           \t  from the selected KernelSU syscall hook method.
           """
           data, inserted = re.subn(r"(?m)^endchoice$", replacement.rstrip(), data, count=1)
-          if inserted != 1 or data.count("config KSU_SUSFS") != 1:
+          if inserted != 1 or len(re.findall(r"(?m)^config KSU_SUSFS\s*$", data)) != 1:
               raise SystemExit("Failed to relocate KSU_SUSFS Kconfig entry safely")
           path.write_text(data)
           PY
