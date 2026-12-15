@@ -187,14 +187,20 @@ jobs:
           fi
           IMAGE="${IMAGES[0]}"
           test -s "$IMAGE"
+          BUILD_DATE="$(TZ=Asia/Kolkata date +'%d.%m.%y')"
+          OUTPUT_NAME="DS-ACK-V1.16-${DEVICE}-${BUILD_DATE}-BakaSU-#${GITHUB_RUN_NUMBER}.img"
+          mv -- "$IMAGE" "Apollo/Product/$OUTPUT_NAME"
+          IMAGE="Apollo/Product/$OUTPUT_NAME"
+          test -s "$IMAGE"
           echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=${OUTPUT_NAME%.img}" >> "$GITHUB_OUTPUT"
           echo "Verified boot image: $IMAGE"
           ls -lh "$IMAGE"
 
       - name: Upload boot image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-V1.16-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU
+          name: ${{ steps.package.outputs.artifact_name }}
           path: ${{ steps.package.outputs.image }}
           if-no-files-found: error
           retention-days: 14
