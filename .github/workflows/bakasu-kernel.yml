@@ -78,11 +78,11 @@ jobs:
             ../patches/bakasu-manual-hook-susfs-coexist.patch \
             ../patches/bakasu-exynos9810-legacy-filename.patch
           do
-            if git -C BakaSU apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+            if git -C BakaSU apply --ignore-whitespace --recount --reverse --check "$PATCH" >/dev/null 2>&1; then
               echo "Already applied: $PATCH"
             else
-              git -C BakaSU apply --check "$PATCH"
-              git -C BakaSU apply "$PATCH"
+              git -C BakaSU apply --ignore-whitespace --recount --check "$PATCH"
+              git -C BakaSU apply --ignore-whitespace --recount "$PATCH"
               echo "Applied: $PATCH"
             fi
           done
