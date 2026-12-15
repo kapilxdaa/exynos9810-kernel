@@ -1,0 +1,143 @@
+name: Exynos9810 BakaSU-SUSFS Kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: Source branch to build
+        required: true
+        default: BakaSU
+        type: string
+      device:
+        description: Target device
+        required: true
+        default: G965F
+        type: choice
+        options:
+          - G960F
+          - G965F
+          - N960F
+      selinux:
+        description: SELinux mode
+        required: true
+        default: Enforcing
+        type: choice
+        options:
+          - Enforcing
+          - Permissive
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ inputs.device }} (${{ inputs.selinux }})
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    env:
+      ARCH: arm64
+      ANDROID_MAJOR_VERSION: q
+      DEVICE: ${{ inputs.device }}
+      SELINUX_MODE: ${{ inputs.selinux }}
+    steps:
+      - name: Checkout selected source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 1
+          clean: true
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi git libelf-dev \
+            libssl-dev lld make python3 python3-pip unzip zip
+
+      - name: Restore Clang cache
+        uses: actions/cache@v4
+        with:
+          path: toolchain/clang-r547379
+          key: exynos9810-google-clang-r547379-v1
+
+      - name: Install Google Clang 20.0.0 (R547379)
+        run: |
+          if [ ! -x toolchain/clang-r547379/bin/clang ]; then
+            mkdir -p toolchain/clang-r547379
+            curl -fL --retry 3 \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+              -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C toolchain/clang-r547379
+          fi
+          toolchain/clang-r547379/bin/clang --version
+
+      - name: Select device defconfig
+        id: config
+        shell: bash
+        run: |
+          case "$DEVICE" in
+            G960F) CODENAME="crownlte" ;;
+            G965F) CODENAME="star2lte" ;;
+            N960F) CODENAME="crownqlte" ;;
+            *) echo "::error::Unsupported device: $DEVICE"; exit 1 ;;
+          esac
+
+          mapfile -t CONFIGS < <(find arch/arm64/configs -maxdepth 1 -type f \
+            -iname "*${CODENAME}*defconfig" | sort)
+          if [ "${#CONFIGS[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one defconfig for $DEVICE ($CODENAME); found ${#CONFIGS[@]}"
+            printf '%s\n' "${CONFIGS[@]}"
+            exit 1
+          fi
+
+          DEFCONFIG="$(basename "${CONFIGS[0]}" _defconfig)"
+          echo "defconfig=$DEFCONFIG" >> "$GITHUB_OUTPUT"
+          echo "Using ${CONFIGS[0]}"
+
+      - name: Configure kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
+          make ARCH=arm64 "${{ steps.config.outputs.defconfig }}_defconfig"
+
+          if [ "$SELINUX_MODE" = "Permissive" ]; then
+            scripts/config --enable SECURITY_SELINUX_DEVELOP
+          else
+            scripts/config --disable SECURITY_SELINUX_DEVELOP
+          fi
+
+          make ARCH=arm64 olddefconfig
+          grep -E '^CONFIG_SECURITY_SELINUX(=|_)' .config || true
+          grep -E '^CONFIG_SECURITY_SELINUX_DEVELOP=' .config || true
+
+      - name: Build kernel
+        run: |
+          export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
+          export CC=clang
+          export CLANG_TRIPLE=aarch64-linux-gnu-
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          make -j"$(nproc)" ARCH=arm64 \
+            CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
+            CROSS_COMPILE="$CROSS_COMPILE" \
+            CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            2>&1 | tee build.log
+
+      - name: Collect kernel images
+        run: |
+          mkdir -p artifacts
+          find arch/arm64/boot -maxdepth 2 -type f \
+            \( -name 'Image' -o -name 'Image.gz' -o -name 'Image.gz-dtb' -o -name 'dtb.img' \) \
+            -exec cp --parents {} artifacts/ \;
+          if [ -z "$(find artifacts -type f -print -quit)" ]; then
+            echo "::error::No kernel image was produced"
+            exit 1
+          fi
+          cp build.log artifacts/
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-${{ inputs.device }}-${{ inputs.selinux }}-BakaSU-SUSFS
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
