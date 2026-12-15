@@ -158,7 +158,7 @@ if [ $CR_COMPILER != "8" ]; then
 				if [ $? -ne 0 ]; then
 					echo "Download failed or was incomplete"
 					echo "Setup Compiler and try again"
-					exit 0;
+					exit 1;
 				fi
 				# Neutron Needs patches
 				if [ $CR_COMPILER = "5" ] || [ $CR_COMPILER = "6" ]; then
@@ -169,18 +169,18 @@ if [ $CR_COMPILER != "8" ]; then
 				echo "Compiler Downloaded."
 			else
 				echo "Invalid URL: $URL"
-				exit 0;
+				exit 1;
 			fi
 		else
 			echo " Aborting "
 			echo " Setup Compiler and try again"
-			exit 0;
+			exit 1;
 		fi
 	fi
 else
     if [ ! -d "$CR_CLANG/bin" ] || [ ! -d "$CR_CLANG/lib" ]; then
         echo "clang-custom compiler is missing in $CR_TC/clang-custom"
-        exit 0;
+        exit 1;
     fi
 fi
 
@@ -410,11 +410,11 @@ BUILD_ZIMAGE()
 	echo "Building zImage for $CR_VARIANT"
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
-	$compile $CR_CONFIG
+	$compile $CR_CONFIG || { echo "ERROR: Failed to generate kernel config for $CR_VARIANT."; exit 1; }
 	echo "Make Kernel with $CR_COMPILER_ARG"
-	$compile -j$CR_JOBS
+	$compile -j$CR_JOBS || { echo "ERROR: Kernel compilation failed for $CR_VARIANT."; exit 1; }
 	if [ ! -e $CR_KERNEL ]; then
-	exit 0;
+	exit 1;
 	echo "Image Failed to Compile"
 	echo " Abort "
 	fi
@@ -433,7 +433,7 @@ BUILD_DTB()
 	echo "Checking DTB for $CR_VARIANT"
 	# This source does compiles dtbs while doing Image
 	if [ ! -e $CR_DTB ]; then
-        exit 0;
+        exit 1;
         echo "DTB Failed to Compile"
         echo " Abort "
 	else
@@ -461,9 +461,9 @@ PACK_BOOT_IMG()
 	mv $CR_KERNEL $CR_AIK/split_img/boot.img-zImage
 	mv $CR_DTB $CR_AIK/split_img/boot.img-dtb
 	# Create boot.img
-	$CR_AIK/repackimg.sh
+	$CR_AIK/repackimg.sh || { echo "ERROR: Boot image repacking failed for $CR_VARIANT."; exit 1; }
 	if [ ! -e $CR_AIK/image-new.img ]; then
-        exit 0;
+        exit 1;
         echo "Boot Image Failed to pack"
         echo " Abort "
 	fi
@@ -642,11 +642,11 @@ if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed" || ! command -v 
 		sudo apt install -y bsdiff
 		if ! dpkg-query -W -f='${Status}' bsdiff | grep "ok installed"; then
 			echo "Failed to install bsdiff. Please try installing it manually."
-			exit 0;
+			exit 1;
 		fi
 	else
 		echo "Please install bsdiff with sudo apt install bsdiff and try again."
-		exit 0;
+		exit 1;
 	fi
 fi
 
@@ -674,7 +674,7 @@ if [ "$CR_TARGET" = "1" ]; then # Initialize the source-format package once.
 	echo " Copying $CR_BASE_DTB "
 	echo " "
 	if [ ! -e $CR_KERNEL ] || [ ! -e $CR_DTB ]; then
-        exit 0;
+        exit 1;
         echo " Kernel not found!"
         echo " Abort "
 	else
@@ -692,7 +692,7 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
 	if [ ! -e $CR_KERNEL ] || [ ! -e $CR_DTB ]; then
         echo " Kernel not found! "
         echo " Abort "
-        exit 0;
+        exit 1;
 	else
 		bsdiff "$CR_BASE_KERNEL" "$CR_KERNEL" "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" || {
 			echo "ERROR: Failed to generate $CR_VARIANT kernel patch."
