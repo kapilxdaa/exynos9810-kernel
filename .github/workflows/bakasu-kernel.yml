@@ -8,6 +8,7 @@ on:
         required: true
         default: new-bakasu
         type: string
+        type: choice
       device:
         description: Target device
         required: true
