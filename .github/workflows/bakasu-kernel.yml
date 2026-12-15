@@ -45,6 +45,7 @@ jobs:
       ANDROID_MAJOR_VERSION: q
       DEVICE: ${{ inputs.device }}
       SELINUX_MODE: ${{ inputs.selinux }}
+      SOURCE_BRANCH: ${{ inputs.branch }}
     steps:
       - name: Checkout selected source branch
         uses: actions/checkout@v4
@@ -53,6 +54,41 @@ jobs:
           fetch-depth: 1
           submodules: recursive
           clean: true
+
+      - name: Prepare official BakaSU source and compatibility patches
+        if: inputs.branch == 'new-bakasu'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BAKASU_PIN="963810b7a14406599ced98b8d64107921b01a951"
+
+          test -e BakaSU/.git
+          ACTUAL_PIN="$(git -C BakaSU rev-parse HEAD)"
+          if [ "$ACTUAL_PIN" != "$BAKASU_PIN" ]; then
+            echo "::error::Unexpected BakaSU commit: $ACTUAL_PIN (expected $BAKASU_PIN)"
+            exit 1
+          fi
+
+          if [ "$(git -C BakaSU rev-parse --is-shallow-repository)" = "true" ]; then
+            git -C BakaSU fetch --unshallow origin main
+          fi
+
+          test -f drivers/kernelsu/Kconfig
+          for PATCH in \
+            patches/bakasu-manual-hook-susfs-coexist.patch \
+            patches/bakasu-exynos9810-legacy-filename.patch
+          do
+            if git -C BakaSU apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+              echo "Already applied: $PATCH"
+            else
+              git -C BakaSU apply --check "$PATCH"
+              git -C BakaSU apply "$PATCH"
+              echo "Applied: $PATCH"
+            fi
+          done
+
+          echo "BakaSU commit: $(git -C BakaSU rev-parse --short HEAD)"
+          git -C BakaSU status --short
 
       - name: Install build dependencies
         run: |
@@ -114,34 +150,106 @@ jobs:
           echo "defconfig=$DEFCONFIG" >> "$GITHUB_OUTPUT"
           echo "Using ${CONFIGS[0]}"
 
-      - name: Configure kernel
+      - name: Configure kernel and BakaSU
+        shell: bash
         run: |
+          set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
-          make LLVM=1 ARCH=arm64 "${{ steps.config.outputs.defconfig }}_defconfig"
+
+          BASE_CONFIG="arch/arm64/configs/exynos9810_defconfig"
+          DEVICE_CONFIG="arch/arm64/configs/${{ steps.config.outputs.defconfig }}_defconfig"
+          REGION_CONFIG="arch/arm64/configs/eur_defconfig"
+          APOLLO_CONFIG="arch/arm64/configs/apollo_defconfig"
+          TEMP_CONFIG="arch/arm64/configs/ci_tmp_defconfig"
+
+          for CONFIG in "$BASE_CONFIG" "$DEVICE_CONFIG" "$REGION_CONFIG" "$APOLLO_CONFIG"; do
+            test -s "$CONFIG" || { echo "::error::Missing config fragment: $CONFIG"; exit 1; }
+          done
+
+          cat "$BASE_CONFIG" "$DEVICE_CONFIG" "$REGION_CONFIG" "$APOLLO_CONFIG" > "$TEMP_CONFIG"
 
           if [ "$SELINUX_MODE" = "Permissive" ]; then
-            scripts/config --enable SECURITY_SELINUX_DEVELOP
+            echo "CONFIG_ALWAYS_PERMISSIVE=y" >> "$TEMP_CONFIG"
           else
-            scripts/config --disable SECURITY_SELINUX_DEVELOP
+            echo "# CONFIG_ALWAYS_PERMISSIVE is not set" >> "$TEMP_CONFIG"
+          fi
+
+          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
+            cat >> "$TEMP_CONFIG" <<'EOF'
+          CONFIG_KSU=y
+          CONFIG_KSU_MANUAL_HOOK=y
+          CONFIG_KSU_SUSFS=y
+          CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y
+          CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y
+          CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
+          EOF
+          fi
+
+          make LLVM=1 ARCH=arm64 ci_tmp_defconfig
+          rm -f "$TEMP_CONFIG"
+
+          if [ "$SELINUX_MODE" = "Permissive" ]; then
+            scripts/config --enable ALWAYS_PERMISSIVE
+          else
+            scripts/config --disable ALWAYS_PERMISSIVE
+          fi
+
+          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
+            scripts/config --enable KSU
+            scripts/config --enable KSU_MANUAL_HOOK
+            scripts/config --enable KSU_SUSFS
+            scripts/config --enable KSU_MANUAL_HOOK_AUTO_SETUID_HOOK
+            scripts/config --enable KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
+            scripts/config --enable KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
           fi
 
           make LLVM=1 ARCH=arm64 olddefconfig
-          grep -E '^CONFIG_SECURITY_SELINUX(=|_)' .config || true
-          grep -E '^CONFIG_SECURITY_SELINUX_DEVELOP=' .config || true
+
+          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
+            grep -qx 'CONFIG_KSU=y' .config
+            grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+            grep -qx 'CONFIG_KSU_SUSFS=y' .config
+            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y' .config
+            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y' .config
+            grep -qx 'CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y' .config
+          fi
+
+          if [ "$SELINUX_MODE" = "Permissive" ]; then
+            grep -qx 'CONFIG_ALWAYS_PERMISSIVE=y' .config
+          else
+            if grep -q '^CONFIG_ALWAYS_PERMISSIVE=y' .config; then
+              echo "::error::Enforcing build unexpectedly enables ALWAYS_PERMISSIVE"
+              exit 1
+            fi
+          fi
+
+          grep -E '^(CONFIG_KSU|CONFIG_KSU_MANUAL_HOOK|CONFIG_KSU_SUSFS|CONFIG_ALWAYS_PERMISSIVE)=' .config || true
 
       - name: Build kernel
+        shell: bash
         run: |
+          set -euo pipefail
           set -o pipefail
           export PATH="$GITHUB_WORKSPACE/toolchain/clang-r547379/bin:$PATH"
           export CC=clang
           export CLANG_TRIPLE=aarch64-linux-gnu-
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
-          make -j"$(nproc)" LLVM=1 ARCH=arm64 \
-            CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
-            CROSS_COMPILE="$CROSS_COMPILE" \
-            CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            2>&1 | tee build.log
+
+          if [ "$SOURCE_BRANCH" = "new-bakasu" ]; then
+            make -j"$(nproc)" LLVM=1 ARCH=arm64 \
+              CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
+              CROSS_COMPILE="$CROSS_COMPILE" \
+              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+              KSU_TAG_NAME=main-963810b KSU_COMMIT_SHA=963810b7 \
+              2>&1 | tee build.log
+          else
+            make -j"$(nproc)" LLVM=1 ARCH=arm64 \
+              CC=clang CLANG_TRIPLE="$CLANG_TRIPLE" \
+              CROSS_COMPILE="$CROSS_COMPILE" \
+              CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+              2>&1 | tee build.log
+          fi
 
       - name: Prepare named kernel image
         run: |
@@ -161,13 +269,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: BakaSU-${{ inputs.device }}-run-${{ github.run_number }}-${{ github.run_id }}
-          name: DS-ACK-V1.16-${{ inputs.device }}-BakaSU #${{ github.run_number }} (${{ inputs.selinux }})
+          name: "DS-ACK-V1.16-${{ inputs.device }}-BakaSU #${{ github.run_number }} (${{ inputs.selinux }})"
           body: |
             Exynos9810 BakaSU kernel build.
 
             Device: ${{ inputs.device }}
             Source branch: ${{ inputs.branch }}
             SELinux selection: ${{ inputs.selinux }}
+            BakaSU commit: 963810b7a14406599ced98b8d64107921b01a951
+            Existing kernel-side SUSFS: v2.2.0 (unchanged)
             Workflow run: #${{ github.run_number }}
           files: DS-ACK-V1.16-${{ inputs.device }}-BakaSU#${{ github.run_number }}.img
           fail_on_unmatched_files: true
