@@ -19,7 +19,7 @@ on:
           - N960F
           - All Devices
       selinux:
-        description: "SELinux mode"
+        description: "SELinux mode for single-device builds (All Devices is always Enforcing)"
         required: true
         default: "Enforcing"
         type: choice
@@ -27,7 +27,7 @@ on:
           - Enforcing
           - Permissive
       root_solution:
-        description: "Root solution for single-device builds; All Devices always uses KSU + SUSFS Enforcing"
+        description: "Root solution for single-device builds (All Devices always uses KSU + SUSFS)"
         required: true
         default: "KSU"
         type: choice
