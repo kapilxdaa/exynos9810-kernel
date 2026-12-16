@@ -27,7 +27,7 @@ on:
           - Enforcing
           - Permissive
       root_solution:
-        description: "Root solution for single-device builds (ignored for All Devices)"
+        description: "Root solution for single-device builds; All Devices always uses KSU + SUSFS Enforcing"
         required: true
         default: "KSU"
         type: choice
@@ -52,7 +52,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.device }}${{ inputs.device == 'All Devices' && ' (4 universal ZIPs)' || format(' ({0})', inputs.selinux) }}
+    name: Build ${{ inputs.device }}${{ inputs.device == 'All Devices' && ' (KSU-SUSFS Enforcing universal ZIP)' || format(' ({0})', inputs.selinux) }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -187,21 +187,27 @@ jobs:
             G960F) echo "target=1" >> "$GITHUB_OUTPUT" ;;
             G965F) echo "target=2" >> "$GITHUB_OUTPUT" ;;
             N960F) echo "target=3" >> "$GITHUB_OUTPUT" ;;
-            "All Devices") echo "target=5" >> "$GITHUB_OUTPUT" ;;
+            "All Devices") echo "target=4" >> "$GITHUB_OUTPUT" ;;
             *) echo "Unsupported device: $DEVICE"; exit 1 ;;
           esac
 
-          case "$SELINUX" in
-            Permissive) echo "selinux=1" >> "$GITHUB_OUTPUT" ;;
-            Enforcing) echo "selinux=2" >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
-          esac
+          if [[ "$DEVICE" == "All Devices" ]]; then
+            # All-device universal ZIPs are always rooted and Enforcing.
+            echo "selinux=2" >> "$GITHUB_OUTPUT"
+            echo "ksu=y" >> "$GITHUB_OUTPUT"
+          else
+            case "$SELINUX" in
+              Permissive) echo "selinux=1" >> "$GITHUB_OUTPUT" ;;
+              Enforcing) echo "selinux=2" >> "$GITHUB_OUTPUT" ;;
+              *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
+            esac
 
-          case "$ROOT_SOLUTION" in
-            KSU)     echo "ksu=y" >> "$GITHUB_OUTPUT" ;;
-            No-Root) echo "ksu=n" >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unsupported root solution: $ROOT_SOLUTION"; exit 1 ;;
-          esac
+            case "$ROOT_SOLUTION" in
+              KSU)     echo "ksu=y" >> "$GITHUB_OUTPUT" ;;
+              No-Root) echo "ksu=n" >> "$GITHUB_OUTPUT" ;;
+              *) echo "Unsupported root solution: $ROOT_SOLUTION"; exit 1 ;;
+            esac
+          fi
 
           case "$CLEAN_BUILD" in
             Yes) echo "clean=y" >> "$GITHUB_OUTPUT" ;;
@@ -220,17 +226,10 @@ jobs:
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          # Input order follows the Apollo menu:
-          # target, SELinux, root-solution choice, clean build.
-          if [[ "$TARGET" == "5" ]]; then
-            # Pass the selected clean-build setting into Apollo's four-variant build.
-            export APOLLO_CLEAN_BUILD="$CLEAN_TARGET"
-            # Apollo menu option 5 builds all four universal ZIP variants.
-            printf '5\n' | bash ./apollo.sh
-          else
-            printf '%s\n%s\n%s\n%s\n' \
-              "$TARGET" "$SELINUX_TARGET" "$KSU_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
-          fi
+          # Apollo input order: target, SELinux, KernelSU, clean build.
+          # Target 4 builds all three devices into one flashable universal ZIP.
+          printf '%s\n%s\n%s\n%s\n' \
+            "$TARGET" "$SELINUX_TARGET" "$KSU_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
 
       - name: Show ccache statistics
         if: always()
@@ -270,7 +269,7 @@ jobs:
           echo "ARTIFACT_NAME=$artifact_name" >> "$GITHUB_ENV"
           echo "Validated output: $output"
 
-      - name: Stage and validate four All Devices ZIPs
+      - name: Stage and validate KSU-SUSFS Enforcing All Devices ZIP
         if: inputs.device == 'All Devices'
         shell: bash
         env:
@@ -280,29 +279,53 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kernel-artifact"
           mapfile -t archives < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' -print 2>/dev/null | sort)
 
-          if [[ "${#archives[@]}" -ne 4 ]]; then
-            echo "ERROR: Expected exactly four All Devices ZIPs in Apollo/Product; found ${#archives[@]}."
+          if [[ "${#archives[@]}" -ne 1 ]]; then
+            echo "ERROR: Expected exactly one KSU-SUSFS Enforcing universal ZIP; found ${#archives[@]}."
             printf '%s\n' "${archives[@]}"
             exit 1
           fi
 
-          build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
-          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
-          for archive in "${archives[@]}"; do
-            output="$(basename -- "$archive")"
-            cp -- "$archive" "$RUNNER_TEMP/kernel-artifact/$output"
-            test -s "$RUNNER_TEMP/kernel-artifact/$output"
-            unzip -t "$RUNNER_TEMP/kernel-artifact/$output"
+          archive="${archives[0]}"
+          unzip -t "$archive"
+          for entry in \
+            "META-INF/com/google/android/update-binary" \
+            "META-INF/com/google/android/updater-script" \
+            "floyd/installer-info" \
+            "floyd/G960F-kernel" "floyd/G960F-dtb" \
+            "floyd/G965F-kernel" "floyd/G965F-dtb" \
+            "floyd/N960F-kernel" "floyd/N960F-dtb"; do
+            unzip -Z1 "$archive" | grep -Fxq "$entry" || {
+              echo "ERROR: Flashable ZIP is missing required entry: $entry"
+              exit 1
+            }
           done
 
-      - name: Upload four All Devices ZIPs artifact
+          installer_info="$(unzip -p "$archive" floyd/installer-info)"
+          if ! grep -Eq '^KSU_VERSION=.+$' <<< "$installer_info" || grep -Fxq 'KSU_VERSION=Disabled' <<< "$installer_info"; then
+            echo "ERROR: ZIP installer metadata does not confirm KernelSU."
+            exit 1
+          fi
+          if ! grep -Eq '^SUSFS_VERSION=.+$' <<< "$installer_info" || grep -Fxq 'SUSFS_VERSION=Disabled' <<< "$installer_info"; then
+            echo "ERROR: ZIP installer metadata does not confirm SUSFS."
+            exit 1
+          fi
+
+          build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
+          output="DS-ACK-V1.16-KSU-SUSFS-Enforcing-All-Devices-${build_date}-#${RUN_NUMBER}.zip"
+          cp -- "$archive" "$RUNNER_TEMP/kernel-artifact/$output"
+          test -s "$RUNNER_TEMP/kernel-artifact/$output"
+          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
+          echo "Validated flashable ZIP: $output"
+
+      - name: Upload KSU-SUSFS Enforcing All Devices ZIP artifact
         if: inputs.device == 'All Devices'
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-V1.16-All-Devices-4-ZIPs-${{ env.BUILD_DATE }}-#${{ github.run_number }}
+          name: DS-ACK-V1.16-KSU-SUSFS-Enforcing-All-Devices-${{ env.BUILD_DATE }}-#${{ github.run_number }}
           path: ${{ runner.temp }}/kernel-artifact/*.zip
           if-no-files-found: error
           retention-days: 14
+
       - name: Upload single-device IMG artifact
         if: inputs.device != 'All Devices'
         uses: actions/upload-artifact@v4
