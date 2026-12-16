@@ -61,10 +61,86 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache curl device-tree-compiler flex \
-            git libelf-dev libncurses-dev libssl-dev lz4 python3 rsync \
+          sudo apt-get install -y \\
+            bc bison build-essential ccache curl device-tree-compiler flex \\
+            git libelf-dev libncurses-dev libssl-dev lz4 python3 rsync \\
             unzip zip zlib1g-dev bsdiff
+
+      - name: Restore Google Clang 20 cache
+        uses: actions/cache@v4
+        with:
+          path: compiler/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-v1
+
+      - name: Prepare fixed Google Clang 20.0.0 R547379
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$GITHUB_WORKSPACE/compiler/clang-20.0.0-r547379"
+          COMPILER_ROOT="$GITHUB_WORKSPACE/../compiler"
+          mkdir -p "$GITHUB_WORKSPACE/compiler"
+
+          if [[ -L "$COMPILER_ROOT" ]]; then
+            rm "$COMPILER_ROOT"
+          elif [[ -e "$COMPILER_ROOT" ]]; then
+            echo "Refusing to replace existing non-symlink path: $COMPILER_ROOT"
+            exit 1
+          fi
+          ln -s "$GITHUB_WORKSPACE/compiler" "$COMPILER_ROOT"
+
+          if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
+            rm -rf "$TOOLCHAIN"
+            mkdir -p "$TOOLCHAIN"
+            curl -fL --retry 3 --retry-delay 5 \\
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \\
+              -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C "$TOOLCHAIN"
+          fi
+
+          test -x "$TOOLCHAIN/bin/clang"
+          test -d "$TOOLCHAIN/lib"
+          "$TOOLCHAIN/bin/clang" --version
+
+      - name: Lock selected Apollo script to the common compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ./apollo.sh || {
+            echo "ERROR: Selected source branch does not provide ./apollo.sh."
+            exit 1
+          }
+
+          # Only compiler selection/path is normalized here. Root solution,
+          # version pinning, kernel configuration, repacking and packaging
+          # remain entirely in the selected branch's apollo.sh.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("apollo.sh")
+          source = path.read_text()
+          if not re.search(r"(?m)^\\s*CR_CLANG\\s*=", source):
+              raise SystemExit("ERROR: apollo.sh has no supported CR_CLANG compiler path.")
+          source, tc_count = re.subn(
+              r"(?m)^(\\s*CR_TC\\s*=).*$",
+              r"\\1../compiler",
+              source,
+          )
+          source, clang_count = re.subn(
+              r"(?m)^(\\s*CR_CLANG\\s*=).*$",
+              r"\\1$CR_TC/clang-20.0.0-r547379",
+              source,
+          )
+          source = re.sub(
+              r"(?m)^(\\s*(?:DEFAULT_COMPILER|CR_COMPILER)\\s*=).*$",
+              r"\\g<1>4",
+              source,
+          )
+          if tc_count == 0 or clang_count == 0:
+              raise SystemExit("ERROR: Could not normalize Apollo compiler settings safely.")
+          path.write_text(source)
+          print("Apollo compiler path locked to Google Clang 20.0.0 R547379 for this run.")
+          PY
+          grep -nE '^(CR_TC|CR_CLANG|DEFAULT_COMPILER|CR_COMPILER)=' apollo.sh | head -40
 
       - name: Prepare build selections
         id: selections
@@ -96,12 +172,7 @@ jobs:
             *) echo "Unsupported clean-build option: $CLEAN_BUILD"; exit 1 ;;
           esac
 
-      # Branch build-interface contract:
-      # apollo.sh must accept, in order, target, SELinux, root-solution enable,
-      # clean-build, and (if requested by its compiler setup) toolchain download.
-      # Root solution, compiler version, kernel configuration, repacking and
-      # packaging remain controlled by the checked-out source branch.
-      - name: Run selected branch build script
+      - name: Run selected branch Apollo script
         shell: bash
         env:
           TARGET: ${{ steps.selections.outputs.target }}
@@ -111,12 +182,11 @@ jobs:
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          test -f ./apollo.sh || {
-            echo "ERROR: Selected source branch does not provide ./apollo.sh."
-            exit 1
-          }
-
-          printf '%s\n%s\ny\n%s\ny\n' \
+          # Input order follows the common Apollo menu:
+          # target, SELinux, root-solution choice, clean build.
+          # The blank root-solution answer deliberately accepts the default
+          # configured by this branch's own apollo.sh (KSU/BakaSU/SukiSU).
+          printf '%s\\n%s\\n\\n%s\\n' \\
             "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
 
       - name: Stage and validate single-device IMG
@@ -132,7 +202,7 @@ jobs:
 
           if [[ "${#images[@]}" -ne 1 ]]; then
             echo "ERROR: Expected exactly one IMG in Apollo/Product; found ${#images[@]}."
-            printf '%s\n' "${images[@]}"
+            printf '%s\\n' "${images[@]}"
             exit 1
           fi
 
@@ -155,7 +225,7 @@ jobs:
 
           if [[ "${#archives[@]}" -ne 1 ]]; then
             echo "ERROR: Expected exactly one All Devices ZIP in Apollo/Product; found ${#archives[@]}."
-            printf '%s\n' "${archives[@]}"
+            printf '%s\\n' "${archives[@]}"
             exit 1
           fi
 
