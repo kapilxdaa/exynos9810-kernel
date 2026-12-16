@@ -267,11 +267,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload All Devices ZIP artifact
-        if: inputs.device == 'All Devices'
-        uses: actions/upload-artifact@v4
-        with:
-          name: DS-ACK-V1.16-All-Devices-${{ env.BUILD_DATE }}-#${{ github.run_number }}
-          path: ${{ runner.temp }}/kernel-artifact/*.zip
-          if-no-files-found: error
-          retention-days: 14
