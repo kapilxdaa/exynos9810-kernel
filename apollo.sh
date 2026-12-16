@@ -429,7 +429,15 @@ BUILD_ZIMAGE()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Building zImage for $CR_VARIANT"
-	export LOCALVERSION=-$CR_IMAGE_NAME
+	# Keep the About Phone kernel version separate from build-option and package names.
+	CR_KERNEL_VERSION_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_KERNEL_DATE"
+	if [[ "$CR_KSU" =~ ^[yY]$ ]] && [ "$CR_SUSFS_STATUS" = "Yes" ]; then
+		CR_KERNEL_VERSION_NAME="$CR_KERNEL_VERSION_NAME-KSU"
+	fi
+	if [ "$CR_SELINUX" = "1" ]; then
+		CR_KERNEL_VERSION_NAME="$CR_KERNEL_VERSION_NAME-Permissive"
+	fi
+	export LOCALVERSION=-$CR_KERNEL_VERSION_NAME
 	echo "Make $CR_CONFIG"
 	kernel_make "$CR_CONFIG" || { echo "Defconfig generation failed"; exit 1; }
 	echo "Make Kernel with $CR_COMPILER_ARG"
