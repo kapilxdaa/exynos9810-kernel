@@ -235,10 +235,9 @@ jobs:
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          # Apollo input order: target, SELinux, KernelSU, clean build.
-          # Target 4 builds all three devices into one flashable universal ZIP.
-          printf '%s\n%s\n%s\n%s\n' \
-            "$TARGET" "$SELINUX_TARGET" "$KSU_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+          # Pass selections as explicit CLI arguments (no interactive stdin/menu).
+          # Apollo argument order: target, SELinux, KernelSU, clean build.
+          bash ./apollo.sh "$TARGET" "$SELINUX_TARGET" "$KSU_TARGET" "$CLEAN_TARGET"
 
       - name: Show ccache statistics
         if: always()
