@@ -264,7 +264,7 @@ jobs:
           # Apollo already includes the GitHub Actions run number in the IMG basename.
           # Preserve it unchanged to avoid duplicating the run number.
           output="$source_name"
-          artifact_name="${output%.img}"
+          artifact_name="$output"
           cp -- "${images[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
           echo "ARTIFACT_NAME=$artifact_name" >> "$GITHUB_ENV"
