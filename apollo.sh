@@ -256,18 +256,18 @@ BUILD_OPTIONS()
 	echo "----------------------------------------------"
 	echo " Apollo Kernel Build Options "
 	echo " "
-	printf " %-15s - %s\n" "Kernel" "$CR_IMAGE_NAME"
-	printf " %-15s - %s\n" "Device" "$CR_VARIANT"
-	printf " %-15s - %s\n" "Compiler" "$CR_COMPILER_DISPLAY"
+	printf " %-23s - %s\n" "Kernel" "$CR_IMAGE_NAME"
+	printf " %-23s - %s\n" "Device" "$CR_VARIANT"
+	printf " %-23s - %s\n" "Compiler" "$CR_COMPILER_DISPLAY"
 	if [[ "$CR_CLEAN" =~ ^[yY]$ ]]; then
-		printf " %-15s - %s\n" "Env" "Clean Build"
+		printf " %-23s - %s\n" "Env" "Clean Build"
 	else
-		printf " %-15s - %s\n" "Env" "Dirty Build"
+		printf " %-23s - %s\n" "Env" "Dirty Build"
 	fi
 	if [ $CR_SELINUX = "1" ]; then
-		printf " %-15s - %s\n" "SELinux" "Permissive"
+		printf " %-23s - %s\n" "SELinux" "Permissive"
 	else
-		printf " %-15s - %s\n" "SELinux" "Enforcing"
+		printf " %-23s - %s\n" "SELinux" "Enforcing"
 	fi
 	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
 		if [ -n "$KSU_VERSION" ]; then
@@ -588,55 +588,45 @@ echo "----------------------------------------------"
 exit 0;
 }
 
-# Automated GitHub Release Function
+# Automated GitHub Release Function: one universal ZIP per SELinux mode.
 BUILD_GITHUB_RELEASE(){
 echo "----------------------------------------------"
 echo " Initiating Automated GitHub Release Build "
-echo " This will compile 4 ZIPs (Enforcing/Permissive + KSU/No-KSU)"
-echo " Note: Performing 1 initial clean, then using dirty builds to save time."
+echo " This will compile 6 kernels and create 2 universal ZIPs."
+echo " Each ZIP contains G960F, G965F, and N960F."
+echo " KernelSU is enabled for both release packages."
 echo "----------------------------------------------"
 
 CR_MKZIP="y"
+CR_KSU="y"
 CR_CLEAN="n"
+mkdir -p "$CR_PRODUCT"
 
-echo "=== [0/4] Initial Workspace Cleanup ==="
-rm -r -f $CR_DTB
-rm -r -f $CR_KERNEL
-rm -rf $CR_DTS/.*.tmp
-rm -rf $CR_DTS/.*.cmd
-rm -rf $CR_DTS/*.dtb
-rm -rf $CR_DIR/.config
-rm -rf $CR_DIR/.version
-rm -rf out/
-rm -rf $CR_OUTZIP
-echo " Cleanup done. Starting fast incremental builds..."
+echo "=== [0/6] Initial Workspace Cleanup ==="
+rm -rf "$CR_DTB" "$CR_KERNEL" "$CR_DIR/.config" "$CR_DIR/.version" "$CR_OUTZIP" "$CR_DIR/out/"
+rm -rf "$CR_DTS/".*.tmp "$CR_DTS/".*.cmd "$CR_DTS"/*.dtb
+echo " Cleanup done."
 echo "----------------------------------------------"
 
-echo "=== [1/4] Building Enforcing - No KSU ==="
+echo "=== [1/3] Building Enforcing package (G960F, G965F, N960F) ==="
 CR_SELINUX=2
-CR_KSU="n"
+CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-Enforcing"
 BUILD_ALL
+unset CR_RELEASE_ZIP_NAME
 
-echo "=== [2/4] Building Enforcing - KernelSU ==="
-CR_SELINUX=2
-CR_KSU="y"
-BUILD_ALL
-
-echo "=== [3/4] Building Permissive - No KSU ==="
+echo "=== [2/3] Building Permissive package (G960F, G965F, N960F) ==="
 CR_SELINUX=1
-CR_KSU="n"
+CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-Permissive"
 BUILD_ALL
-
-echo "=== [4/4] Building Permissive - KernelSU ==="
-CR_SELINUX=1
-CR_KSU="y"
-BUILD_ALL
+unset CR_RELEASE_ZIP_NAME
 
 echo "----------------------------------------------"
-echo " GitHub Release Builds Completed Successfully! "
-echo " Check $CR_PRODUCT directory for your 4 new ZIP files."
+echo " GitHub Release Builds Completed Successfully!"
+echo " Created release ZIPs:"
+echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-Enforcing.zip"
+echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-Permissive.zip"
 echo "----------------------------------------------"
-exit 0;
+exit 0
 }
 
 # Pack G960F, G965F, and N960F AIK images into Universal ZIP
@@ -753,15 +743,21 @@ ANDROID_VERSION=$ANDROID_DISPLAY_VERSION
 EOF
 
 	sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
-	cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" * && cd "$CR_DIR"
-	du -k "$CR_PRODUCT/$zver.zip" | cut -f1 >sizdz
+	if [ -n "$CR_RELEASE_ZIP_NAME" ]; then
+		CR_PACKAGE_PATH="$CR_PRODUCT/$CR_RELEASE_ZIP_NAME.zip"
+	else
+		CR_PACKAGE_PATH="$CR_PRODUCT/$zver.zip"
+	fi
+	rm -f "$CR_PACKAGE_PATH"
+	cd "$CR_OUTZIP" && zip -r "$CR_PACKAGE_PATH" * && cd "$CR_DIR"
+	du -k "$CR_PACKAGE_PATH" | cut -f1 >sizdz
 	sizdz=$(head -n 1 sizdz)
 	rm -rf sizdz
 	echo " "
 	echo "----------------------------------------------"
 	echo "$CR_NAME kernel build finished."
 	echo "Compiled Package Size = $sizdz Kb"
-	echo "$zver.zip Ready"
+	echo "$(basename "$CR_PACKAGE_PATH") Ready"
 	echo "Press Any key to end the script"
 	echo "----------------------------------------------"
 fi
@@ -779,25 +775,21 @@ echo ""
 echo "1) starlte (SM-G960F)"
 echo "2) star2lte (SM-G965F)"
 echo "3) crownlte (SM-N960F)"
-echo "4) starltekor (SM-G960N)"
-echo "5) star2ltekor (SM-G965N)"
-echo "6) crownltekor (SM-N960N)"
-echo  ""
-echo "7) Build ZIP for all 3 F devices"
 echo ""
-echo "8) Build GitHub Release ZIPs (4 ZIPs)"
+echo "4) Build ZIP for all 3 F devices"
+echo "5) Build GitHub Release ZIPs (2 ZIPs: Enforcing + Permissive)"
 echo ""
-echo "9) Abort"
+echo "6) Abort"
 echo "----------------------------------------------"
-read -p "Please select your build target (1-9) > " CR_TARGET
+read -p "Please select your build target (1-6) > " CR_TARGET
 echo "----------------------------------------------"
 
-if [ "$CR_TARGET" = "9" ]; then
+if [ "$CR_TARGET" = "6" ]; then
 echo "Build Aborted"
 exit
 fi
 
-if [ "$CR_TARGET" = "8" ]; then
+if [ "$CR_TARGET" = "5" ]; then
 CR_COMPILER=4
 BUILD_GITHUB_RELEASE
 exit
@@ -816,7 +808,7 @@ echo " "
 read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
 
-if ! [[ "$CR_TARGET" =~ ^([1-9])$ ]]; then
+if ! [[ "$CR_TARGET" =~ ^([1-4])$ ]]; then
     CR_TARGET=$DEFAULT_TARGET
     echo " Invalid target, defaulting to crownlte (SM-N960F)"
 fi
@@ -834,7 +826,7 @@ if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
     CR_CLEAN=$DEFAULT_CLEAN
 fi
 
-if [ "$CR_TARGET" = "7" ]; then
+if [ "$CR_TARGET" = "4" ]; then
 	CR_ALL_MODE="y"
 	CR_MKZIP="y"
 	BUILD_ALL
