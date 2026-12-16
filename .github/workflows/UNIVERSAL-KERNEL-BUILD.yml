@@ -137,6 +137,7 @@ jobs:
           fi
 
           build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
+          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
           output="DS-ACK-V1.16-${DEVICE}-${build_date}-#${RUN_NUMBER}.img"
           cp -- "${images[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
@@ -159,6 +160,7 @@ jobs:
           fi
 
           build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
+          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
           output="DS-ACK-V1.16-All-Devices-${build_date}-#${RUN_NUMBER}.zip"
           cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
@@ -177,7 +179,7 @@ jobs:
         if: inputs.device == 'All Devices'
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-V1.16-All-Devices-#${{ github.run_number }}
+          name: DS-ACK-V1.16-All-Devices-${{ env.BUILD_DATE }}-#${{ github.run_number }}
           path: ${{ runner.temp }}/kernel-artifact/*.zip
           if-no-files-found: error
           retention-days: 14
