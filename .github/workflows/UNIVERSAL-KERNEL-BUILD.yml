@@ -1,0 +1,183 @@
+name: Exynos9810 Universal Kernel Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch to build (enter the exact branch name)"
+        required: true
+        default: "diag-section-mismatch-ksu2"
+        type: string
+      device:
+        description: "International device target"
+        required: true
+        default: "G965F"
+        type: choice
+        options:
+          - G960F
+          - G965F
+          - N960F
+          - All Devices
+      selinux:
+        description: "SELinux mode"
+        required: true
+        default: "Enforcing"
+        type: choice
+        options:
+          - Enforcing
+          - Permissive
+      clean_build:
+        description: "Clean build"
+        required: true
+        default: "No"
+        type: choice
+        options:
+          - "Yes"
+          - "No"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exynos9810-universal-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.device }} (${{ inputs.selinux }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout selected source branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_branch }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install common build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl device-tree-compiler flex \
+            git libelf-dev libncurses-dev libssl-dev lz4 python3 rsync \
+            unzip zip zlib1g-dev bsdiff
+
+      - name: Prepare build selections
+        id: selections
+        shell: bash
+        env:
+          DEVICE: ${{ inputs.device }}
+          SELINUX: ${{ inputs.selinux }}
+          CLEAN_BUILD: ${{ inputs.clean_build }}
+        run: |
+          set -euo pipefail
+
+          case "$DEVICE" in
+            G960F) echo "target=1" >> "$GITHUB_OUTPUT" ;;
+            G965F) echo "target=2" >> "$GITHUB_OUTPUT" ;;
+            N960F) echo "target=3" >> "$GITHUB_OUTPUT" ;;
+            "All Devices") echo "target=7" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported device: $DEVICE"; exit 1 ;;
+          esac
+
+          case "$SELINUX" in
+            Permissive) echo "selinux=1" >> "$GITHUB_OUTPUT" ;;
+            Enforcing) echo "selinux=2" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
+          esac
+
+          case "$CLEAN_BUILD" in
+            Yes) echo "clean=y" >> "$GITHUB_OUTPUT" ;;
+            No)  echo "clean=n" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported clean-build option: $CLEAN_BUILD"; exit 1 ;;
+          esac
+
+      # Branch build-interface contract:
+      # apollo.sh must accept, in order, target, SELinux, root-solution enable,
+      # clean-build, and (if requested by its compiler setup) toolchain download.
+      # Root solution, compiler version, kernel configuration, repacking and
+      # packaging remain controlled by the checked-out source branch.
+      - name: Run selected branch build script
+        shell: bash
+        env:
+          TARGET: ${{ steps.selections.outputs.target }}
+          SELINUX_TARGET: ${{ steps.selections.outputs.selinux }}
+          CLEAN_TARGET: ${{ steps.selections.outputs.clean }}
+          TERM: xterm
+          TZ: Asia/Kolkata
+        run: |
+          set -euo pipefail
+          test -f ./apollo.sh || {
+            echo "ERROR: Selected source branch does not provide ./apollo.sh."
+            exit 1
+          }
+
+          printf '%s\n%s\ny\n%s\ny\n' \
+            "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+
+      - name: Stage and validate single-device IMG
+        if: inputs.device != 'All Devices'
+        shell: bash
+        env:
+          DEVICE: ${{ inputs.device }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kernel-artifact"
+          mapfile -t images < <(find Apollo/Product -maxdepth 1 -type f -name '*.img' -print 2>/dev/null | sort)
+
+          if [[ "${#images[@]}" -ne 1 ]]; then
+            echo "ERROR: Expected exactly one IMG in Apollo/Product; found ${#images[@]}."
+            printf '%s\n' "${images[@]}"
+            exit 1
+          fi
+
+          build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
+          output="DS-ACK-V1.16-${DEVICE}-${build_date}-#${RUN_NUMBER}.img"
+          cp -- "${images[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
+          test -s "$RUNNER_TEMP/kernel-artifact/$output"
+          echo "Validated output: $output"
+
+      - name: Stage and validate All Devices ZIP
+        if: inputs.device == 'All Devices'
+        shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kernel-artifact"
+          mapfile -t archives < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' -print 2>/dev/null | sort)
+
+          if [[ "${#archives[@]}" -ne 1 ]]; then
+            echo "ERROR: Expected exactly one All Devices ZIP in Apollo/Product; found ${#archives[@]}."
+            printf '%s\n' "${archives[@]}"
+            exit 1
+          fi
+
+          build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
+          output="DS-ACK-V1.16-All-Devices-${build_date}-#${RUN_NUMBER}.zip"
+          cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
+          test -s "$RUNNER_TEMP/kernel-artifact/$output"
+          unzip -t "$RUNNER_TEMP/kernel-artifact/$output"
+
+      - name: Upload single-device IMG artifact
+        if: inputs.device != 'All Devices'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-V1.16-${{ inputs.device }}-${{ env.BUILD_DATE }}-#${{ github.run_number }}
+          path: ${{ runner.temp }}/kernel-artifact/*.img
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload All Devices ZIP artifact
+        if: inputs.device == 'All Devices'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-V1.16-All-Devices-#${{ github.run_number }}
+          path: ${{ runner.temp }}/kernel-artifact/*.zip
+          if-no-files-found: error
+          retention-days: 14
