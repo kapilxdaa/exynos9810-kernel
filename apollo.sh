@@ -1,4 +1,4 @@
-#!//bin/bash
+#!/usr/bin/env bash
 #
 # Apollo Build Script V3.5
 # CI trigger: run validated universal ZIP packaging after workflow validation fix.
@@ -16,6 +16,9 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+# Fail pipeline errors and explicitly stop on failed kernel build commands.
+set -o pipefail
+
 # Main Dir
 CR_DIR=$(pwd)
 # Compiler Dir
@@ -48,9 +51,10 @@ CR_JOBS=$(nproc --all)
 # Target Android version
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
-# Current Date
+# Current Date (15.12.2026 format)
 CR_DATE=$(date +%d.%m.%Y)
-CR_KERNEL_DATE=$(date +%d.%m.%y)
+CR_KERNEL_DATE=$(date +%d.%m.%Y)
+CR_RUN_TAG="#${GITHUB_RUN_NUMBER:-local}"
 # General init
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
@@ -62,17 +66,27 @@ export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
 export KSU_VERSION_OVERRIDE=33355
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
-export $CR_ARCH
+export ARCH="$CR_ARCH"
+export SUBARCH="$CR_ARCH"
 ##########################################
-# Device specific Variables [SM-G960X]
+# Device specific Variables [SM-G960F]
 CR_CONFIG_G960=starlte_defconfig
 CR_VARIANT_G960F=G960F
-# Device specific Variables [SM-G965X]
+# Device specific Variables [SM-G965F]
 CR_CONFIG_G965=star2lte_defconfig
 CR_VARIANT_G965F=G965F
-# Device specific Variables [SM-N960X]
+# Device specific Variables [SM-N960F]
 CR_CONFIG_N960=crownlte_defconfig
 CR_VARIANT_N960F=N960F
+# Device specific Variables [SM-G960N]
+CR_CONFIG_G960N=starlte_defconfig
+CR_VARIANT_G960N=G960N
+# Device specific Variables [SM-G965N]
+CR_CONFIG_G965N=star2lte_defconfig
+CR_VARIANT_G965N=G965N
+# Device specific Variables [SM-N960N]
+CR_CONFIG_N960N=crownlte_defconfig
+CR_VARIANT_N960N=N960N
 # Common configs
 CR_CONFIG_9810=exynos9810_defconfig
 CR_CONFIG_SPLIT=NULL
@@ -82,116 +96,60 @@ CR_CONFIG_KOR=kor_defconfig
 CR_SELINUX="2"
 CR_KSU="n"
 CR_CLEAN="n"
+CR_ALL_MODE="n"
 # Default Compilation
 DEFAULT_TARGET=3   # crownlte
-DEFAULT_COMPILER=3 # clang18
+DEFAULT_COMPILER=4 # clang20 (r547379)
 DEFAULT_SELINUX=2  # enforce
 DEFAULT_KSU=y      # enabled
 DEFAULT_CLEAN=n    # dirty
 #####################################################
 
-# Compiler Selection
+# Compiler Selection (Always Google Clang 20.0.0-r547379)
 BUILD_COMPILER()
 {
-
-# Auto download and setup compilers
-# For manually adding compiler, add it under
-# Apollo/toolchain/clang-custom and select option 7
-
-# Clang Versions and features
-
-if [ $CR_COMPILER = "1" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r416183/clang-r416183.tar.gz
-CR_CLANG=$CR_TC/clang-12.0.4-r416183
-fi
-if [ $CR_COMPILER = "2" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r450784/clang-r450784b.tar.gz
-CR_CLANG=$CR_TC/clang-14.0.4-r450784
-fi
-if [ $CR_COMPILER = "3" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r522817/clang-r522817.tar.gz
-CR_CLANG=$CR_TC/clang-18.0.1-r522817
-fi
-if [ $CR_COMPILER = "4" ]; then
+CR_COMPILER="4"
 CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
 CR_CLANG=$CR_TC/clang-20.0.0-r547379
-fi
-if [ $CR_COMPILER = "5" ]; then
-CR_CLANG_URL=https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/05012024/neutron-clang-05012024.tar.zst
-CR_CLANG=$CR_TC/neutron-clang-18.0.0
-fi
-if [ $CR_COMPILER = "6" ]; then
-CR_CLANG_URL=https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/10032024/neutron-clang-10032024.tar.zst
-CR_CLANG=$CR_TC/neutron-clang-19.0.0
-fi
-if [ $CR_COMPILER = "7" ]; then
-CR_CLANG=$CR_TC/neutron-clang-20.0.0
-fi
-if [ $CR_COMPILER = "8" ]; then
-CR_CLANG=$CR_TC/clang-custom
-fi
 
-if [ $CR_COMPILER != "8" ]; then
-	if [ ! -d "$CR_CLANG/bin" ] || [ ! -d "$CR_CLANG/lib" ]; then
-		echo " "
-		echo " $CR_CLANG compiler is missing"
-		echo " "
-		echo " "
-		read -p "Download Toolchain ? (y/n) > " TC_DL
-		if [ $TC_DL = "y" ]; then
-			echo "Checking URL validity..."
-			URL=$CR_CLANG_URL
-			if curl --output /dev/null --silent --head --fail "$URL"; then
-				echo "URL exists: $URL"
-				echo "Downloading $CR_CLANG"
-				if [ ! -e $CR_TC ]; then
-					mkdir $CR_TC
-				fi
-				if [ ! -e $CR_CLANG ]; then
-					mkdir $CR_CLANG
-				else
-					# Remove incomplete
-					rm -rf $CR_CLANG
-					mkdir $CR_CLANG
-				fi
-				wget -qO- $URL | tar --use-compress-program=unzstd -xv -C $CR_CLANG
-				if [ $? -ne 0 ]; then
-					echo "Download failed or was incomplete"
-					echo "Setup Compiler and try again"
-					exit 1;
-				fi
-				# Neutron Needs patches
-				if [ $CR_COMPILER = "5" ] || [ $CR_COMPILER = "6" ]; then
-					cd $CR_CLANG
-					bash <(curl -s "https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman") --patch=glibc
-					cd $CR_DIR
-				fi
-				echo "Compiler Downloaded."
-			else
-				echo "Invalid URL: $URL"
+if [ ! -d "$CR_CLANG/bin" ] || [ ! -d "$CR_CLANG/lib" ]; then
+	echo " "
+	echo " $CR_CLANG compiler is missing"
+	echo " "
+	echo " "
+	read -p "Download Toolchain ? (y/n) > " TC_DL
+	if [ $TC_DL = "y" ]; then
+		echo "Checking URL validity..."
+		URL=$CR_CLANG_URL
+		if curl --output /dev/null --silent --head --fail "$URL"; then
+			echo "URL exists: $URL"
+			echo "Downloading $CR_CLANG"
+			mkdir -p "$CR_TC"
+			rm -rf "$CR_CLANG"
+			mkdir -p "$CR_CLANG"
+			if ! curl -fL --retry 3 "$URL" | tar -xzf - -C "$CR_CLANG"; then
+				echo "Download failed or was incomplete"
+				echo "Setup Compiler and try again"
 				exit 1;
 			fi
+			echo "Compiler Downloaded."
 		else
-			echo " Aborting "
-			echo " Setup Compiler and try again"
+			echo "Invalid URL: $URL"
 			exit 1;
 		fi
+	else
+		echo " Aborting "
+		echo " Setup Compiler and try again"
+		exit 1;
 	fi
-else
-    if [ ! -d "$CR_CLANG/bin" ] || [ ! -d "$CR_CLANG/lib" ]; then
-        echo "clang-custom compiler is missing in $CR_TC/clang-custom"
-        exit 1;
-    fi
 fi
 
 # Clang Features (18 and higher)
-if [ $CR_COMPILER -ge 3 ]; then
 export CONFIG_THINLTO=y
 export CONFIG_UNIFIEDLTO=y
 export CONFIG_LLVM_MLGO_REGISTER=y
 export CONFIG_LLVM_POLLY=y
 export CONFIG_LLVM_DFA_JUMP_THREAD=y
-fi
 
 export PATH=$CR_CLANG/bin:$CR_CLANG/lib:${PATH}
 export CC=$CR_CLANG/bin/clang
@@ -208,6 +166,7 @@ export KALLSYMS_EXTRA_PASS=1
 export ARCH=arm64 && export SUBARCH=arm64
 compile="make ARCH=arm64 CC=clang"
 CR_COMPILER_ARG="$CR_CLANG"
+CR_COMPILER_DISPLAY="Google Clang 20.0.0 (R547379)"
 }
 
 # Clean-up Function
@@ -241,13 +200,11 @@ BUILD_IMAGE_NAME()
 {
 	CR_IMAGE_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_KERNEL_DATE
 	zver=$CR_NAME-$CR_VERSION-$CR_DATE
-    
 }
 
 # Build options
 BUILD_OPTIONS()
 {
-	# KSU Version
 	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
 		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
 		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
@@ -264,27 +221,33 @@ BUILD_OPTIONS()
 	echo "----------------------------------------------"
 	echo " Apollo Kernel Build Options "
 	echo " "
-	echo " Kernel		- $CR_IMAGE_NAME"
-	echo " Device		- $CR_VARIANT"
-	echo " Compiler	- $CR_COMPILER_ARG"
+	printf " %-15s - %s\n" "Kernel" "$CR_IMAGE_NAME"
+	printf " %-15s - %s\n" "Device" "$CR_VARIANT"
+	printf " %-15s - %s\n" "Compiler" "$CR_COMPILER_DISPLAY"
 	if [[ "$CR_CLEAN" =~ ^[yY]$ ]]; then
-		echo " Env		- Clean Build"
+		printf " %-15s - %s\n" "Env" "Clean Build"
 	else
-		echo " Env		- Dirty Build"
+		printf " %-15s - %s\n" "Env" "Dirty Build"
 	fi
 	if [ $CR_SELINUX = "1" ]; then
-		echo " SELinux	- Permissive"
+		printf " %-15s - %s\n" "SELinux" "Permissive"
 	else
-		echo " SELinux	- Enforcing"
+		printf " %-15s - %s\n" "SELinux" "Enforcing"
 	fi
 	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
 		if [ -n "$KSU_VERSION" ]; then
-		echo " KernelSU	- Version: $KSU_VERSION ($KSU_GIT_TAG)"
+		printf " %-15s - %s\n" "KernelSU-Next" "Version: $KSU_VERSION ($KSU_GIT_TAG)"
 		else
-		echo " KernelSU	- Enabled"
+		printf " %-15s - %s\n" "KernelSU-Next" "Enabled"
 		fi
 	else
-		echo " KernelSU	- Disabled"
+		printf " %-15s - %s\n" "KernelSU-Next" "Disabled"
+	fi
+	SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
+	if [ -n "$SUSFS_VERSION" ]; then
+		printf " %-15s - %s\n" "SUSFS" "Version: $SUSFS_VERSION"
+	else
+		printf " %-15s - %s\n" "SUSFS" "Version: Unknown"
 	fi
 	echo " "
 }
@@ -293,36 +256,29 @@ BUILD_OPTIONS()
 
 BUILD_GENERATE_CONFIG()
 {
-  # Only use for devices that are unified with 2 or more configs
   echo "----------------------------------------------"
   echo " Generating defconfig for $CR_VARIANT"
   echo " "
-  # Respect CLEAN build rules
   BUILD_CLEAN
   if [ -e $CR_DEFCONFIG/tmp_defconfig ]; then
     echo " Clean-up old config "
     rm -rf $CR_DEFCONFIG/tmp_defconfig
   fi
   echo " Base	- $CR_CONFIG "
-  cp -f $CR_DEFCONFIG/$CR_CONFIG $CR_DEFCONFIG/tmp_defconfig
-  # Split-config support for devices with unified defconfigs (Universal + device)
+  cp -f "$CR_DEFCONFIG/$CR_CONFIG" "$CR_DEFCONFIG/tmp_defconfig" || exit 1
   if [ $CR_CONFIG_SPLIT = NULL ]; then
     echo " No split config support! "
   else
     echo " Device - $CR_CONFIG_SPLIT "
     cat $CR_DEFCONFIG/$CR_CONFIG_SPLIT >> $CR_DEFCONFIG/tmp_defconfig
   fi
-  # Regional Config
   echo " Region	- $CR_CONFIG_REGION "
   cat $CR_DEFCONFIG/$CR_CONFIG_REGION >> $CR_DEFCONFIG/tmp_defconfig
-  # Apollo Custom defconfig
   echo " Apollo	- $CR_CONFIG_APOLLO "
   cat $CR_DEFCONFIG/$CR_CONFIG_APOLLO >> $CR_DEFCONFIG/tmp_defconfig
-  # Selinux Never Enforce all targets
   if [ $CR_SELINUX = "1" ]; then
     echo " Building SELinux Permissive Kernel"
     echo "CONFIG_ALWAYS_PERMISSIVE=y" >> $CR_DEFCONFIG/tmp_defconfig
-    CR_IMAGE_NAME=$CR_IMAGE_NAME-Permissive
     zver=$zver-Permissive
   else
     echo " Building SELinux Enforced Kernel"
@@ -342,10 +298,16 @@ BUILD_GENERATE_CONFIG()
     echo "CONFIG_KSU=y" >> $CR_DEFCONFIG/tmp_defconfig
     echo "CONFIG_KSU_MANUAL_HOOK=y" >> $CR_DEFCONFIG/tmp_defconfig
     echo "CONFIG_KSU_SUSFS=y" >> $CR_DEFCONFIG/tmp_defconfig
-    CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU-SUSFS
-    zver=$zver-KernelSU-SUSFS
+    CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
+    zver=$zver-KernelSU-Susfs
   else
     echo "# CONFIG_KSU is not set" >> $CR_DEFCONFIG/tmp_defconfig
+    zver=$zver-No-KSU
+  fi
+  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+    CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-Susfs-$CR_RUN_TAG.img"
+  else
+    CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_RUN_TAG.img"
   fi
   echo " $CR_VARIANT config generated "
   echo " "
@@ -355,7 +317,6 @@ BUILD_GENERATE_CONFIG()
 # Kernel information Function
 BUILD_OUT()
 {
-# KSU Version
 	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
 		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
 		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
@@ -370,35 +331,40 @@ BUILD_OUT()
 		fi
 	fi
   echo "----------------------------------------------"
-  echo " Kernel		- $CR_IMAGE_NAME"
-  echo " Device		- $CR_VARIANT"
-  echo " Compiler	- $CR_COMPILER_ARG"
+  printf " %-15s - %s\n" "Kernel" "$CR_IMAGE_NAME"
+  printf " %-15s - %s\n" "Device" "$CR_VARIANT"
+  printf " %-15s - %s\n" "Compiler" "$CR_COMPILER_DISPLAY"
 	if [[ "$CR_CLEAN" =~ ^[yY]$ ]]; then
-		echo " Env		- Clean Build"
+		printf " %-15s - %s\n" "Env" "Clean Build"
 	else
-		echo " Env		- Dirty Build"
+		printf " %-15s - %s\n" "Env" "Dirty Build"
 	fi
 	if [ $CR_SELINUX = "1" ]; then
-		echo " SELinux	- Permissive"
+		printf " %-15s - %s\n" "SELinux" "Permissive"
 	else
-		echo " SELinux	- Enforcing"
+		printf " %-15s - %s\n" "SELinux" "Enforcing"
 	fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     if [ -n "$KSU_VERSION" ]; then
-      echo " KernelSU	- Version: $KSU_VERSION ($KSU_GIT_TAG)"
+      printf " %-15s - %s\n" "KernelSU-Next" "Version: $KSU_VERSION ($KSU_GIT_TAG)"
     else
-      echo " KernelSU	- Enabled"
+      printf " %-15s - %s\n" "KernelSU-Next" "Enabled"
     fi
   else
-    echo " KernelSU	- Disabled"
+    printf " %-15s - %s\n" "KernelSU-Next" "Disabled"
+  fi
+  SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
+  if [ -n "$SUSFS_VERSION" ]; then
+    printf " %-15s - %s\n" "SUSFS" "Version: $SUSFS_VERSION"
+  else
+    printf " %-15s - %s\n" "SUSFS" "Version: Unknown"
   fi
   echo "----------------------------------------------"
   echo "$CR_VARIANT kernel build finished."
   echo "Compiled DTB Size = $sizdT Kb"
   echo "Kernel Image Size = $sizT Kb"
   echo "Boot Image   Size = $sizkT Kb"
-  echo "$CR_PRODUCT/$CR_IMAGE_NAME.img Ready"
-  echo "Press Any key to end the script"
+  echo "$CR_PRODUCT/$CR_IMG_FILE_NAME Ready"
   echo "----------------------------------------------"
 }
 
@@ -410,13 +376,13 @@ BUILD_ZIMAGE()
 	echo "Building zImage for $CR_VARIANT"
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
-	$compile $CR_CONFIG || { echo "ERROR: Failed to generate kernel config for $CR_VARIANT."; exit 1; }
+	$compile "$CR_CONFIG" || { echo "Defconfig generation failed"; exit 1; }
 	echo "Make Kernel with $CR_COMPILER_ARG"
-	$compile -j$CR_JOBS || { echo "ERROR: Kernel compilation failed for $CR_VARIANT."; exit 1; }
+	$compile CONFIG_DEBUG_SECTION_MISMATCH=y -j"$CR_JOBS" || { echo "Kernel compilation failed"; exit 1; }
 	if [ ! -e $CR_KERNEL ]; then
-	exit 1;
 	echo "Image Failed to Compile"
 	echo " Abort "
+	exit 1;
 	fi
 	du -k "$CR_KERNEL" | cut -f1 >sizT
 	sizT=$(head -n 1 sizT)
@@ -431,11 +397,10 @@ BUILD_DTB()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Checking DTB for $CR_VARIANT"
-	# This source does compiles dtbs while doing Image
 	if [ ! -e $CR_DTB ]; then
-        exit 1;
         echo "DTB Failed to Compile"
         echo " Abort "
+        exit 1;
 	else
         echo "DTB Compiled at $CR_DTB"
 	fi
@@ -455,36 +420,28 @@ PACK_BOOT_IMG()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Building Boot.img for $CR_VARIANT"
-	# Copy Ramdisk
 	cp -rf $CR_RAMDISK/* $CR_AIK
-	# Move Compiled kernel and dtb to A.I.K Folder
 	mv $CR_KERNEL $CR_AIK/split_img/boot.img-zImage
 	mv $CR_DTB $CR_AIK/split_img/boot.img-dtb
-	# Create boot.img
-	$CR_AIK/repackimg.sh || { echo "ERROR: Boot image repacking failed for $CR_VARIANT."; exit 1; }
+	$CR_AIK/repackimg.sh || { echo "ERROR: AIK repacking failed for $CR_VARIANT."; exit 1; }
 	if [ ! -e $CR_AIK/image-new.img ]; then
-        exit 1;
         echo "Boot Image Failed to pack"
         echo " Abort "
+        exit 1;
 	fi
-	# Remove red warning at boot
-	echo -n "SEANDROIDENFORCE" >> $CR_AIK/image-new.img
-	# Copy boot.img to Production folder
 	if [ ! -e $CR_PRODUCT ]; then
-        mkdir $CR_PRODUCT
+        mkdir -p $CR_PRODUCT
 	fi
-	cp $CR_AIK/image-new.img $CR_PRODUCT/$CR_IMAGE_NAME.img
-	# Move boot.img to out dir
+	cp $CR_AIK/image-new.img "$CR_PRODUCT/$CR_IMG_FILE_NAME"
 	if [ ! -e $CR_OUT ]; then
-        mkdir $CR_OUT
+        mkdir -p $CR_OUT
 	fi
-	mv $CR_AIK/image-new.img $CR_OUT/$CR_IMAGE_NAME.img
-	du -k "$CR_OUT/$CR_IMAGE_NAME.img" | cut -f1 >sizkT
+	mv $CR_AIK/image-new.img "$CR_OUT/$CR_IMG_FILE_NAME"
+	du -k "$CR_OUT/$CR_IMG_FILE_NAME" | cut -f1 >sizkT
 	sizkT=$(head -n 1 sizkT)
 	rm -rf sizkT
 	echo " "
 	$CR_AIK/cleanup.sh
-	# Respect CLEAN build rules
 	BUILD_CLEAN
 }
 
@@ -492,49 +449,69 @@ PACK_BOOT_IMG()
 BUILD()
 {
 	if [ "$CR_TARGET" = "1" ]; then
-		echo " Galaxy S9 INTL"
+		echo " Galaxy S9 INTL (G960F)"
 		CR_CONFIG_SPLIT=$CR_CONFIG_G960
 		CR_CONFIG_REGION=$CR_CONFIG_INTL
 		CR_VARIANT=$CR_VARIANT_G960F
 		export "CONFIG_MACH_EXYNOS9810_STARLTE_EUR_OPEN=y"
 	fi
 	if [ "$CR_TARGET" = "2" ]; then
-		echo " Galaxy S9+ INTL"
+		echo " Galaxy S9+ INTL (G965F)"
 		CR_CONFIG_SPLIT=$CR_CONFIG_G965
 		CR_CONFIG_REGION=$CR_CONFIG_INTL
 		CR_VARIANT=$CR_VARIANT_G965F
 		export "CONFIG_MACH_EXYNOS9810_STAR2LTE_EUR_OPEN=y"
 	fi
-	if [ "$CR_TARGET" = "3" ]
-	then
-		echo " Galaxy Note9 INTL"
+	if [ "$CR_TARGET" = "3" ]; then
+		echo " Galaxy Note9 INTL (N960F)"
 		CR_CONFIG_SPLIT=$CR_CONFIG_N960
 		CR_CONFIG_REGION=$CR_CONFIG_INTL
 		CR_VARIANT=$CR_VARIANT_N960F
 		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y"
+	fi
+	if [ "$CR_TARGET" = "4" ]; then
+		echo " Galaxy S9 KOR (G960N)"
+		CR_CONFIG_SPLIT=$CR_CONFIG_G960N
+		CR_CONFIG_REGION=$CR_CONFIG_KOR
+		CR_VARIANT=$CR_VARIANT_G960N
+		export "CONFIG_MACH_EXYNOS9810_STARLTE_KOR=y"
+	fi
+	if [ "$CR_TARGET" = "5" ]; then
+		echo " Galaxy S9+ KOR (G965N)"
+		CR_CONFIG_SPLIT=$CR_CONFIG_G965N
+		CR_CONFIG_REGION=$CR_CONFIG_KOR
+		CR_VARIANT=$CR_VARIANT_G965N
+		export "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR=y"
+	fi
+	if [ "$CR_TARGET" = "6" ]; then
+		echo " Galaxy Note9 KOR (N960N)"
+		CR_CONFIG_SPLIT=$CR_CONFIG_N960N
+		CR_CONFIG_REGION=$CR_CONFIG_KOR
+		CR_VARIANT=$CR_VARIANT_N960N
+		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR=y"
 	fi
 	CR_CONFIG=$CR_CONFIG_9810
 	BUILD_COMPILER
 	BUILD_CLEAN
 	BUILD_IMAGE_NAME
 	BUILD_GENERATE_CONFIG
-	# Print build options
 	BUILD_OPTIONS
 	BUILD_ZIMAGE
 	BUILD_DTB
-	if [ "$CR_MKZIP" = "y" ]; then # Allow Zip Package for mass compile only
-	echo " Start Build ZIP Process "
-	PACK_KERNEL_ZIP
+	if [ "$CR_MKZIP" = "y" ]; then
+		PACK_KERNEL_ZIP
 	else
-	PACK_BOOT_IMG
-	BUILD_OUT
+		PACK_BOOT_IMG
+		BUILD_OUT
 	fi
 }
 
-# Multi-Target Build Function
+# Multi-Target Build Function (G960F, G965F, N960F)
 BUILD_ALL(){
+CR_ALL_MODE="y"
+CR_MKZIP="y"
 echo "----------------------------------------------"
-echo " Compiling ALL targets "
+echo " Compiling all 3 supported F targets "
 CR_TARGET=1
 BUILD
 export -n "CONFIG_MACH_EXYNOS9810_STARLTE_EUR_OPEN"
@@ -551,13 +528,14 @@ BUILD_DEBUG(){
 echo "----------------------------------------------"
 echo " DEBUG : Debug build initiated "
 CR_TARGET=3
-CR_COMPILER=3
+CR_COMPILER=4
 CR_SELINUX=0
 CR_KSU="y"
 CR_CLEAN="n"
+CR_MKZIP="n"
 echo " DEBUG : Set Build options "
 echo " DEBUG : Variant  : $CR_VARIANT_N960F"
-echo " DEBUG : Compiler : Clang 18"
+echo " DEBUG : Compiler : Google Clang 20.0.0-r547379"
 echo " DEBUG : Selinux  : $CR_SELINUX Enforcing"
 echo " DEBUG : Clean    : $CR_CLEAN"
 echo "----------------------------------------------"
@@ -592,25 +570,21 @@ rm -rf $CR_OUTZIP
 echo " Cleanup done. Starting fast incremental builds..."
 echo "----------------------------------------------"
 
-# 1. Enforcing, No KSU
 echo "=== [1/4] Building Enforcing - No KSU ==="
 CR_SELINUX=2
 CR_KSU="n"
 BUILD_ALL
 
-# 2. Enforcing, KSU
 echo "=== [2/4] Building Enforcing - KernelSU ==="
 CR_SELINUX=2
 CR_KSU="y"
 BUILD_ALL
 
-# 3. Permissive, No KSU
 echo "=== [3/4] Building Permissive - No KSU ==="
 CR_SELINUX=1
 CR_KSU="n"
 BUILD_ALL
 
-# 4. Permissive, KSU
 echo "=== [4/4] Building Permissive - KernelSU ==="
 CR_SELINUX=1
 CR_KSU="y"
@@ -623,7 +597,7 @@ echo "----------------------------------------------"
 exit 0;
 }
 
-# Pack All Images into ZIP
+# Pack G960F, G965F, and N960F AIK images into Universal ZIP
 PACK_KERNEL_ZIP() {
 echo "----------------------------------------------"
 echo " Packing ZIP "
@@ -632,22 +606,10 @@ echo " Packing ZIP "
 CR_BASE_KERNEL=$CR_OUTZIP/floyd/G960F-kernel
 CR_BASE_DTB=$CR_OUTZIP/floyd/G960F-dtb
 
-# Check packages
-if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed" || ! command -v bspatch >/dev/null 2>&1; then
-	echo "bsdiff/bspatch is missing and is required for ZIP Packaging."
-	read -p "Do you want to install bsdiff? This requires sudo privileges. (y/n) > " INSTALL_BSDIFF
-	if [ "$INSTALL_BSDIFF" = "y" ]; then
-		echo "installing bsdiff."
-		sudo apt update
-		sudo apt install -y bsdiff
-		if ! dpkg-query -W -f='${Status}' bsdiff | grep "ok installed"; then
-			echo "Failed to install bsdiff. Please try installing it manually."
-			exit 1;
-		fi
-	else
-		echo "Please install bsdiff with sudo apt install bsdiff and try again."
-		exit 1;
-	fi
+# GitHub Actions installs bsdiff as a build dependency; fail fast if unavailable.
+if ! command -v bsdiff >/dev/null 2>&1 || ! command -v bspatch >/dev/null 2>&1; then
+	echo "ERROR: Host bsdiff/bspatch is required for ZIP packaging."
+	exit 1
 fi
 
 # Initalize with base image (Starlte)
@@ -775,8 +737,11 @@ echo ""
 echo "1) starlte (SM-G960F)"
 echo "2) star2lte (SM-G965F)"
 echo "3) crownlte (SM-N960F)"
+echo "4) starltekor (SM-G960N)"
+echo "5) star2ltekor (SM-G965N)"
+echo "6) crownltekor (SM-N960N)"
 echo  ""
-echo "7) Build ZIP for all devices"
+echo "7) Build ZIP for all 3 F devices"
 echo ""
 echo "8) Build GitHub Release ZIPs (4 ZIPs)"
 echo ""
@@ -790,35 +755,15 @@ echo "Build Aborted"
 exit
 fi
 
-# If GitHub Release is selected, bypass the manual inputs and jump straight to compiler selection
 if [ "$CR_TARGET" = "8" ]; then
-echo " "
-echo "1) Google Clang 12 (LLVM +LTO)"
-echo "2) Google Clang 14 (LLVM +LTO)"
-echo "3) Google Clang 18 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "4) Google Clang 20 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "5) Neutron Clang 18 (^)"
-echo "6) Neutron Clang 19 (^)"
-echo "7) Neutron Clang 20 (BETA)"
-echo "8) Other (Apollo/toolchain/clang-custom)"
-echo " "
-read -p "Please select your compiler (1-8) > " CR_COMPILER
-echo " "
+CR_COMPILER=4
 BUILD_GITHUB_RELEASE
 exit
 fi
 
 echo " "
-echo "1) Google Clang 12 (LLVM +LTO)"
-echo "2) Google Clang 14 (LLVM +LTO)"
-echo "3) Google Clang 18 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "4) Google Clang 20 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "5) Neutron Clang 18 (^)"
-echo "6) Neutron Clang 19 (^)"
-echo "7) Neutron Clang 20 (BETA)"
-echo "8) Other (Apollo/toolchain/clang-custom)"
-echo " "
-read -p "Please select your compiler (1-8) > " CR_COMPILER
+echo "Compiler locked: Google Clang 20.0.0-r547379"
+CR_COMPILER=4
 echo " "
 echo "1) SELinux Permissive "  "2) SELinux Enforcing"
 echo " "
@@ -829,15 +774,12 @@ echo " "
 read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
 
-# Validate options
-if ! [[ "$CR_TARGET" =~ ^([1-3]|7|8|9)$ ]]; then
+if ! [[ "$CR_TARGET" =~ ^([1-9])$ ]]; then
     CR_TARGET=$DEFAULT_TARGET
     echo " Invalid target, defaulting to crownlte (SM-N960F)"
 fi
 
-if ! [[ "$CR_COMPILER" =~ ^[1-8]$ ]]; then
-    CR_COMPILER=$DEFAULT_COMPILER
-fi
+CR_COMPILER=$DEFAULT_COMPILER
 
 if ! [[ "$CR_SELINUX" =~ ^[1-2]$ ]]; then
     CR_SELINUX=$DEFAULT_SELINUX
@@ -850,12 +792,12 @@ if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
     CR_CLEAN=$DEFAULT_CLEAN
 fi
 
-# Call functions
 if [ "$CR_TARGET" = "7" ]; then
-echo " "
-read -p "Build Flashable ZIP ? (y/n) > " CR_MKZIP
-echo " "
-BUILD_ALL
+	CR_ALL_MODE="y"
+	CR_MKZIP="y"
+	BUILD_ALL
 else
-BUILD
+	CR_ALL_MODE="n"
+	CR_MKZIP="n"
+	BUILD
 fi
