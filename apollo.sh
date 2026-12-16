@@ -202,6 +202,41 @@ BUILD_IMAGE_NAME()
 	zver=$CR_NAME-$CR_VERSION-$CR_DATE
 }
 
+# Detect SUSFS availability and effective configuration.
+DETECT_SUSFS_STATUS()
+{
+	CR_SUSFS_VERSION=""
+	CR_SUSFS_STATUS="No"
+
+	if [ ! -f "$CR_DIR/include/linux/susfs.h" ] ||
+	   [ ! -f "$CR_DIR/include/linux/susfs_def.h" ] ||
+	   [ ! -f "$CR_DIR/fs/susfs.c" ]; then
+		return
+	fi
+
+	CR_SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
+	if [ -z "$CR_SUSFS_VERSION" ]; then
+		return
+	fi
+
+	if ! [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+		CR_SUSFS_STATUS="Disabled"
+		return
+	fi
+
+	CR_SUSFS_CONFIG=$(grep -E '^(CONFIG_KSU_SUSFS=(y|m|n)|# CONFIG_KSU_SUSFS is not set)$' "$CR_DEFCONFIG/tmp_defconfig" | tail -n 1)
+	case "$CR_SUSFS_CONFIG" in
+		"# CONFIG_KSU_SUSFS is not set"|"CONFIG_KSU_SUSFS=n")
+			CR_SUSFS_STATUS="Disabled"
+			;;
+		*)
+			CR_SUSFS_STATUS="Yes"
+			;;
+	esac
+}
+
+
+
 # Build options
 BUILD_OPTIONS()
 {
@@ -236,20 +271,18 @@ BUILD_OPTIONS()
 	fi
 	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
 		if [ -n "$KSU_VERSION" ]; then
-		printf " %-15s - %s\n" "KernelSU-Next" "Version: $KSU_VERSION ($KSU_GIT_TAG)"
+		printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_VERSION ($KSU_GIT_TAG)"
 		else
-		printf " %-15s - %s\n" "KernelSU-Next" "Enabled"
+		printf " %-23s - %s\n" "KernelSU-Next" "Enabled"
 		fi
 	else
-		printf " %-15s - %s\n" "KernelSU-Next" "Disabled"
+		printf " %-23s - %s\n" "KernelSU-Next" "Disabled"
 	fi
-	SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
-	if [ -n "$SUSFS_VERSION" ]; then
-		printf " %-15s - %s\n" "SUSFS" "Version: $SUSFS_VERSION"
-	else
-		printf " %-15s - %s\n" "SUSFS" "Version: Unknown"
-	fi
-	echo " "
+	case "$CR_SUSFS_STATUS" in
+	  Yes)      printf " %-23s - %s\n" "SUSFS Version" "$CR_SUSFS_VERSION" ;;
+	  Disabled) printf " %-23s - %s\n" "SUSFS" "Disabled" ;;
+	  *)        printf " %-23s - %s\n" "SUSFS" "No" ;;
+	esac
 }
 
 # Config Generation Function
@@ -283,6 +316,7 @@ BUILD_GENERATE_CONFIG()
   else
     echo " Building SELinux Enforced Kernel"
   fi
+  DETECT_SUSFS_STATUS
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     echo " Building KernelSU"
     if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
@@ -295,17 +329,27 @@ BUILD_GENERATE_CONFIG()
       git -C "$CR_DIR/KernelSU-Next" apply --check "$CR_KSU_PATCH" || exit 1
       git -C "$CR_DIR/KernelSU-Next" apply "$CR_KSU_PATCH" || exit 1
     fi
-    echo "CONFIG_KSU=y" >> $CR_DEFCONFIG/tmp_defconfig
-    echo "CONFIG_KSU_MANUAL_HOOK=y" >> $CR_DEFCONFIG/tmp_defconfig
-    echo "CONFIG_KSU_SUSFS=y" >> $CR_DEFCONFIG/tmp_defconfig
+    echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+    echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
     CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
-    zver=$zver-KernelSU-Susfs
+    zver=$zver-KernelSU
+    if [ "$CR_SUSFS_STATUS" = "Yes" ]; then
+      echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+      CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
+      zver=$zver-Susfs
+    else
+      echo "# CONFIG_KSU_SUSFS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+    fi
   else
     echo "# CONFIG_KSU is not set" >> $CR_DEFCONFIG/tmp_defconfig
     zver=$zver-No-KSU
   fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
-    CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-Susfs-$CR_RUN_TAG.img"
+    if [ "$CR_SUSFS_STATUS" = "Yes" ]; then
+      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-SUSFS-$CR_RUN_TAG.img"
+    else
+      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-$CR_RUN_TAG.img"
+    fi
   else
     CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_RUN_TAG.img"
   fi
@@ -346,20 +390,18 @@ BUILD_OUT()
 	fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     if [ -n "$KSU_VERSION" ]; then
-      printf " %-15s - %s\n" "KernelSU-Next" "Version: $KSU_VERSION ($KSU_GIT_TAG)"
+      printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_VERSION ($KSU_GIT_TAG)"
     else
-      printf " %-15s - %s\n" "KernelSU-Next" "Enabled"
+      printf " %-23s - %s\n" "KernelSU-Next" "Enabled"
     fi
   else
-    printf " %-15s - %s\n" "KernelSU-Next" "Disabled"
+    printf " %-23s - %s\n" "KernelSU-Next" "Disabled"
   fi
-  SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
-  if [ -n "$SUSFS_VERSION" ]; then
-    printf " %-15s - %s\n" "SUSFS" "Version: $SUSFS_VERSION"
-  else
-    printf " %-15s - %s\n" "SUSFS" "Version: Unknown"
-  fi
-  echo "----------------------------------------------"
+  case "$CR_SUSFS_STATUS" in
+    Yes)      printf " %-23s - %s\n" "SUSFS Version" "$CR_SUSFS_VERSION" ;;
+    Disabled) printf " %-23s - %s\n" "SUSFS" "Disabled" ;;
+    *)        printf " %-23s - %s\n" "SUSFS" "No" ;;
+  esac
   echo "$CR_VARIANT kernel build finished."
   echo "Compiled DTB Size = $sizdT Kb"
   echo "Kernel Image Size = $sizT Kb"
