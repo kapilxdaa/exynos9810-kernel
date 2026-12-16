@@ -26,6 +26,14 @@ on:
         options:
           - Enforcing
           - Permissive
+      root_solution:
+        description: "Root solution for single-device builds (ignored for All Devices)"
+        required: true
+        default: "KSU"
+        type: choice
+        options:
+          - KSU
+          - No-Root
       clean_build:
         description: "Clean build"
         required: true
@@ -69,16 +77,17 @@ jobs:
       - name: Restore Google Clang 20 cache
         uses: actions/cache@v4
         with:
-          path: compiler/clang-20.0.0-r547379
-          key: exynos9810-google-clang-r547379-v1
+          path: ${{ runner.temp }}/../toolchains/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-pinned-73e0cbd-v2
 
       - name: Prepare fixed Google Clang 20.0.0 R547379
         shell: bash
         run: |
           set -euo pipefail
-          TOOLCHAIN="$GITHUB_WORKSPACE/compiler/clang-20.0.0-r547379"
+          TOOLCHAIN="$RUNNER_TEMP/../toolchains/clang-20.0.0-r547379"
+          TOOLCHAIN_ROOT="$RUNNER_TEMP/../toolchains"
           COMPILER_ROOT="$GITHUB_WORKSPACE/../compiler"
-          mkdir -p "$GITHUB_WORKSPACE/compiler"
+          mkdir -p "$TOOLCHAIN_ROOT"
 
           if [[ -L "$COMPILER_ROOT" ]]; then
             rm "$COMPILER_ROOT"
@@ -86,13 +95,13 @@ jobs:
             echo "Refusing to replace existing non-symlink path: $COMPILER_ROOT"
             exit 1
           fi
-          ln -s "$GITHUB_WORKSPACE/compiler" "$COMPILER_ROOT"
+          ln -s "$TOOLCHAIN_ROOT" "$COMPILER_ROOT"
 
           if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
             rm -rf "$TOOLCHAIN"
             mkdir -p "$TOOLCHAIN"
             curl -fL --retry 3 --retry-delay 5 \
-              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz" \
               -o /tmp/clang-r547379.tar.gz
             tar -xzf /tmp/clang-r547379.tar.gz -C "$TOOLCHAIN"
           fi
@@ -100,6 +109,25 @@ jobs:
           test -x "$TOOLCHAIN/bin/clang"
           test -d "$TOOLCHAIN/lib"
           "$TOOLCHAIN/bin/clang" --version
+
+      - name: Restore kernel ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: exynos9810-ccache-clang-r547379-${{ runner.os }}-v1
+          restore-keys: |
+            exynos9810-ccache-clang-r547379-${{ runner.os }}-
+
+      - name: Configure ccache
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cache/ccache"
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          ccache --max-size=5G
+          ccache --zero-stats
+          ccache --show-config
 
       - name: Lock selected Apollo script to the common compiler
         shell: bash
@@ -149,6 +177,7 @@ jobs:
           DEVICE: ${{ inputs.device }}
           SELINUX: ${{ inputs.selinux }}
           CLEAN_BUILD: ${{ inputs.clean_build }}
+          ROOT_SOLUTION: ${{ inputs.root_solution }}
         run: |
           set -euo pipefail
 
@@ -166,6 +195,12 @@ jobs:
             *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
           esac
 
+          case "$ROOT_SOLUTION" in
+            KSU)     echo "ksu=y" >> "$GITHUB_OUTPUT" ;;
+            No-Root) echo "ksu=n" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported root solution: $ROOT_SOLUTION"; exit 1 ;;
+          esac
+
           case "$CLEAN_BUILD" in
             Yes) echo "clean=y" >> "$GITHUB_OUTPUT" ;;
             No)  echo "clean=n" >> "$GITHUB_OUTPUT" ;;
@@ -178,23 +213,28 @@ jobs:
           TARGET: ${{ steps.selections.outputs.target }}
           SELINUX_TARGET: ${{ steps.selections.outputs.selinux }}
           CLEAN_TARGET: ${{ steps.selections.outputs.clean }}
+          KSU_TARGET: ${{ steps.selections.outputs.ksu }}
           TERM: xterm
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          # Input order follows the common Apollo menu:
+          # Input order follows the Apollo menu:
           # target, SELinux, root-solution choice, clean build.
-          # The blank root-solution answer deliberately accepts the default
-          # configured by this branch's own apollo.sh (KSU/BakaSU/SukiSU).
           if [[ "$TARGET" == "5" ]]; then
             # Pass the selected clean-build setting into Apollo's four-variant build.
             export APOLLO_CLEAN_BUILD="$CLEAN_TARGET"
             # Apollo menu option 5 builds all four universal ZIP variants.
             printf '5\n' | bash ./apollo.sh
           else
-            printf '%s\n%s\n\n%s\n' \
-              "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+            printf '%s\n%s\n%s\n%s\n' \
+              "$TARGET" "$SELINUX_TARGET" "$KSU_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
           fi
+
+      - name: Show ccache statistics
+        if: always()
+        shell: bash
+        run: |
+          ccache --show-stats || true
 
       - name: Stage and validate single-device IMG
         if: inputs.device != 'All Devices'
