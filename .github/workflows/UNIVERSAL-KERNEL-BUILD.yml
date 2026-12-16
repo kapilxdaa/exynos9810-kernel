@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.device }} (${{ inputs.selinux }})
+    name: Build ${{ inputs.device }}${{ inputs.device == 'All Devices' && ' (4 universal ZIPs)' || format(' ({0})', inputs.selinux) }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -156,7 +156,7 @@ jobs:
             G960F) echo "target=1" >> "$GITHUB_OUTPUT" ;;
             G965F) echo "target=2" >> "$GITHUB_OUTPUT" ;;
             N960F) echo "target=3" >> "$GITHUB_OUTPUT" ;;
-            "All Devices") echo "target=7" >> "$GITHUB_OUTPUT" ;;
+            "All Devices") echo "target=5" >> "$GITHUB_OUTPUT" ;;
             *) echo "Unsupported device: $DEVICE"; exit 1 ;;
           esac
 
@@ -186,8 +186,13 @@ jobs:
           # target, SELinux, root-solution choice, clean build.
           # The blank root-solution answer deliberately accepts the default
           # configured by this branch's own apollo.sh (KSU/BakaSU/SukiSU).
-          printf '%s\n%s\n\n%s\n' \
-            "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+          if [[ "$TARGET" == "5" ]]; then
+            # Apollo menu option 5 builds all four universal ZIP variants.
+            printf '5\\n' | bash ./apollo.sh
+          else
+            printf '%s\\n%s\\n\\n%s\\n' \\
+              "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+          fi
 
       - name: Stage and validate single-device IMG
         if: inputs.device != 'All Devices'
@@ -220,7 +225,7 @@ jobs:
           echo "ARTIFACT_NAME=$artifact_name" >> "$GITHUB_ENV"
           echo "Validated output: $output"
 
-      - name: Stage and validate All Devices ZIP
+      - name: Stage and validate four All Devices ZIPs
         if: inputs.device == 'All Devices'
         shell: bash
         env:
@@ -230,19 +235,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kernel-artifact"
           mapfile -t archives < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' -print 2>/dev/null | sort)
 
-          if [[ "${#archives[@]}" -ne 1 ]]; then
-            echo "ERROR: Expected exactly one All Devices ZIP in Apollo/Product; found ${#archives[@]}."
-            printf '%s\n' "${archives[@]}"
+          if [[ "${#archives[@]}" -ne 4 ]]; then
+            echo "ERROR: Expected exactly four All Devices ZIPs in Apollo/Product; found ${#archives[@]}."
+            printf '%s\\n' "${archives[@]}"
             exit 1
           fi
 
           build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
           echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
-          output="DS-ACK-V1.16-All-Devices-${build_date}-#${RUN_NUMBER}.zip"
-          cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
-          test -s "$RUNNER_TEMP/kernel-artifact/$output"
-          unzip -t "$RUNNER_TEMP/kernel-artifact/$output"
+          for archive in "${archives[@]}"; do
+            output="$(basename -- "$archive")"
+            cp -- "$archive" "$RUNNER_TEMP/kernel-artifact/$output"
+            test -s "$RUNNER_TEMP/kernel-artifact/$output"
+            unzip -t "$RUNNER_TEMP/kernel-artifact/$output"
+          done
 
+      - name: Upload four All Devices ZIPs artifact
+        if: inputs.device == 'All Devices'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-V1.16-All-Devices-4-ZIPs-${{ env.BUILD_DATE }}-#${{ github.run_number }}
+          path: ${{ runner.temp }}/kernel-artifact/*.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload single-device IMG artifact
         if: inputs.device != 'All Devices'
         uses: actions/upload-artifact@v4
