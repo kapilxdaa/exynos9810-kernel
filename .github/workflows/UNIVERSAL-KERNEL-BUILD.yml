@@ -321,7 +321,7 @@ jobs:
           fi
 
           build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
-          output="DS-ACK-V1.16-KSU-SUSFS-${SELINUX_LABEL}-All-Devices-${build_date}-#${RUN_NUMBER}.zip"
+          output="DS-ACK-V1.16-KSU-SUSFS-${SELINUX_LABEL}-${build_date}-#${RUN_NUMBER}.zip"
           cp -- "$archive" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
           echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
@@ -331,7 +331,7 @@ jobs:
         if: inputs.device == 'All Devices'
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-V1.16-KSU-SUSFS-${{ steps.selections.outputs.selinux_label }}-All-Devices-${{ env.BUILD_DATE }}-#${{ github.run_number }}
+          name: DS-ACK-V1.16-KSU-SUSFS-${{ steps.selections.outputs.selinux_label }}-${{ env.BUILD_DATE }}-#${{ github.run_number }}
           path: ${{ runner.temp }}/kernel-artifact/*.zip
           if-no-files-found: error
           retention-days: 14
