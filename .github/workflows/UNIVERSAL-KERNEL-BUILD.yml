@@ -6,7 +6,7 @@ on:
       source_branch:
         description: "Source branch to build (enter the exact branch name)"
         required: true
-        default: "diag-section-mismatch-ksu2"
+        default: "KSU-SUSFS"
         type: string
       device:
         description: "International device target"
