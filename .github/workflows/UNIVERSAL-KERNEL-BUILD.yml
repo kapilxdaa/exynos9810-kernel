@@ -188,7 +188,7 @@ jobs:
           # configured by this branch's own apollo.sh (KSU/BakaSU/SukiSU).
           if [[ "$TARGET" == "5" ]]; then
             # Apollo menu option 5 builds all four universal ZIP variants.
-            printf '5\\n' | bash ./apollo.sh
+            printf '5\n' | bash ./apollo.sh
           else
             printf '%s\\n%s\\n\\n%s\\n' \\
               "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
