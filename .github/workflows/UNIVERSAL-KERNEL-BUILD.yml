@@ -77,15 +77,15 @@ jobs:
       - name: Restore Google Clang 20 cache
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/../toolchains/clang-20.0.0-r547379
+          path: ~/toolchains/clang-20.0.0-r547379
           key: exynos9810-google-clang-r547379-pinned-73e0cbd-v2
 
       - name: Prepare fixed Google Clang 20.0.0 R547379
         shell: bash
         run: |
           set -euo pipefail
-          TOOLCHAIN="$RUNNER_TEMP/../toolchains/clang-20.0.0-r547379"
-          TOOLCHAIN_ROOT="$RUNNER_TEMP/../toolchains"
+          TOOLCHAIN="$HOME/toolchains/clang-20.0.0-r547379"
+          TOOLCHAIN_ROOT="$HOME/toolchains"
           COMPILER_ROOT="$GITHUB_WORKSPACE/../compiler"
           mkdir -p "$TOOLCHAIN_ROOT"
 
@@ -123,8 +123,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.cache/ccache"
-          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
-          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          export CCACHE_COMPILERCHECK=content
+          echo "CCACHE_DIR=$CCACHE_DIR" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=$CCACHE_COMPILERCHECK" >> "$GITHUB_ENV"
           ccache --max-size=5G
           ccache --zero-stats
           ccache --show-config
