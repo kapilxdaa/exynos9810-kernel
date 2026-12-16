@@ -190,7 +190,7 @@ jobs:
             # Apollo menu option 5 builds all four universal ZIP variants.
             printf '5\n' | bash ./apollo.sh
           else
-            printf '%s\\n%s\\n\\n%s\\n' \\
+            printf '%s\n%s\n\n%s\n' \
               "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
           fi
 
