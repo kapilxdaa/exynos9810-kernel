@@ -114,7 +114,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: exynos9810-ccache-clang-r547379-${{ runner.os }}-v1
+          key: exynos9810-ccache-clang-r547379-${{ runner.os }}-v1-${{ github.run_id }}
           restore-keys: |
             exynos9810-ccache-clang-r547379-${{ runner.os }}-
 
