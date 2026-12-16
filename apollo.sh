@@ -341,8 +341,10 @@ BUILD_GENERATE_CONFIG()
       echo "# CONFIG_KSU_SUSFS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
     fi
   else
-    echo "# CONFIG_KSU is not set" >> $CR_DEFCONFIG/tmp_defconfig
-    zver=$zver-No-KSU
+    echo "# CONFIG_KSU is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+    echo "# CONFIG_KSU_SUSFS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+    CR_SUSFS_STATUS="Disabled"
+    zver=$zver-No-Root
   fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     if [ "$CR_SUSFS_STATUS" = "Yes" ]; then
@@ -592,13 +594,13 @@ exit 0;
 BUILD_GITHUB_RELEASE(){
 echo "----------------------------------------------"
 echo " Initiating Automated GitHub Release Build "
-echo " This will compile 6 kernels and create 2 universal ZIPs."
+echo " This will compile 12 kernels and create 4 universal ZIPs."
 echo " Each ZIP contains G960F, G965F, and N960F."
-echo " KernelSU is enabled for both release packages."
+echo " Two normal ZIPs have no root (no KernelSU-Next and no SUSFS)."
+echo " Two rooted ZIPs include KernelSU-Next and SUSFS."
 echo "----------------------------------------------"
 
 CR_MKZIP="y"
-CR_KSU="y"
 CR_CLEAN="n"
 mkdir -p "$CR_PRODUCT"
 
@@ -608,15 +610,31 @@ rm -rf "$CR_DTS/".*.tmp "$CR_DTS/".*.cmd "$CR_DTS"/*.dtb
 echo " Cleanup done."
 echo "----------------------------------------------"
 
-echo "=== [1/3] Building Enforcing package (G960F, G965F, N960F) ==="
+echo "=== [1/4] Building Normal Enforcing package (no root) ==="
+CR_KSU="n"
 CR_SELINUX=2
 CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-Enforcing"
 BUILD_ALL
 unset CR_RELEASE_ZIP_NAME
 
-echo "=== [2/3] Building Permissive package (G960F, G965F, N960F) ==="
+echo "=== [2/4] Building Normal Permissive package (no root) ==="
+CR_KSU="n"
 CR_SELINUX=1
 CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-Permissive"
+BUILD_ALL
+unset CR_RELEASE_ZIP_NAME
+
+echo "=== [3/4] Building KernelSU + SUSFS Enforcing package ==="
+CR_KSU="y"
+CR_SELINUX=2
+CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-KSU-SUSFS-Enforcing"
+BUILD_ALL
+unset CR_RELEASE_ZIP_NAME
+
+echo "=== [4/4] Building KernelSU + SUSFS Permissive package ==="
+CR_KSU="y"
+CR_SELINUX=1
+CR_RELEASE_ZIP_NAME="$CR_NAME-$CR_VERSION-$CR_DATE-KSU-SUSFS-Permissive"
 BUILD_ALL
 unset CR_RELEASE_ZIP_NAME
 
@@ -625,6 +643,8 @@ echo " GitHub Release Builds Completed Successfully!"
 echo " Created release ZIPs:"
 echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-Enforcing.zip"
 echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-Permissive.zip"
+echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-KSU-SUSFS-Enforcing.zip"
+echo " $CR_PRODUCT/$CR_NAME-$CR_VERSION-$CR_DATE-KSU-SUSFS-Permissive.zip"
 echo "----------------------------------------------"
 exit 0
 }
@@ -727,12 +747,17 @@ if [ "$CR_TARGET" = "3" ]; then # Final kernel build
 	echo " Generating ZIP Package for $CR_NAME-$CR_VERSION-$CR_DATE"
 
 	# Generate installer metadata from the versions used by this kernel build.
-	KSU_DISPLAY_VERSION="${CR_KSU_TAG:-Unknown}"
-	SUSFS_DISPLAY_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
 	ANDROID_DISPLAY_VERSION="A16 ONEUI 8"
-	if [ -z "$SUSFS_DISPLAY_VERSION" ]; then
-		echo "ERROR: Could not read SUSFS_VERSION from include/linux/susfs.h"
-		exit 1
+	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+		KSU_DISPLAY_VERSION="${CR_KSU_TAG:-Unknown}"
+		SUSFS_DISPLAY_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$CR_DIR/include/linux/susfs.h" | head -n 1)
+		if [ -z "$SUSFS_DISPLAY_VERSION" ] || [ "$CR_SUSFS_STATUS" != "Yes" ]; then
+			echo "ERROR: KernelSU release requires an enabled SUSFS version."
+			exit 1
+		fi
+	else
+		KSU_DISPLAY_VERSION="Disabled"
+		SUSFS_DISPLAY_VERSION="Disabled"
 	fi
 	mkdir -p "$CR_OUTZIP/floyd"
 	cat > "$CR_OUTZIP/floyd/installer-info" <<EOF
@@ -742,6 +767,27 @@ SUSFS_VERSION=$SUSFS_DISPLAY_VERSION
 ANDROID_VERSION=$ANDROID_DISPLAY_VERSION
 EOF
 
+	# Validate the original Apollo flashable-ZIP layout before packaging.
+	for required in \
+		"LICENSE" \
+		"META-INF/com/google/android/update-binary" \
+		"META-INF/com/google/android/updater-script" \
+		"floyd/tools/bsdiff" \
+		"floyd/tools/busybox" \
+		"floyd/tools/magiskboot" \
+		"floyd/G960F-kernel" \
+		"floyd/G960F-dtb" \
+		"floyd/G965F-kernel" \
+		"floyd/G965F-dtb" \
+		"floyd/N960F-kernel" \
+		"floyd/N960F-dtb" \
+		"floyd/installer-info"; do
+		if [ ! -s "$CR_OUTZIP/$required" ]; then
+			echo "ERROR: Required flashable-ZIP file is missing or empty: $required"
+			exit 1
+		fi
+	done
+	chmod 755 "$CR_OUTZIP/floyd/tools/bsdiff" "$CR_OUTZIP/floyd/tools/busybox" "$CR_OUTZIP/floyd/tools/magiskboot"
 	sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
 	if [ -n "$CR_RELEASE_ZIP_NAME" ]; then
 		CR_PACKAGE_PATH="$CR_PRODUCT/$CR_RELEASE_ZIP_NAME.zip"
@@ -749,7 +795,15 @@ EOF
 		CR_PACKAGE_PATH="$CR_PRODUCT/$zver.zip"
 	fi
 	rm -f "$CR_PACKAGE_PATH"
-	cd "$CR_OUTZIP" && zip -r "$CR_PACKAGE_PATH" * && cd "$CR_DIR"
+	# Keep the ZIP root identical to Apollo/kernelzip: LICENSE, META-INF/, floyd/.
+	(cd "$CR_OUTZIP" && zip -r "$CR_PACKAGE_PATH" LICENSE META-INF floyd) || {
+		echo "ERROR: Failed to create flashable ZIP package."
+		exit 1
+	}
+	unzip -t "$CR_PACKAGE_PATH" >/dev/null || {
+		echo "ERROR: Flashable ZIP integrity test failed."
+		exit 1
+	}
 	du -k "$CR_PACKAGE_PATH" | cut -f1 >sizdz
 	sizdz=$(head -n 1 sizdz)
 	rm -rf sizdz
@@ -777,7 +831,7 @@ echo "2) star2lte (SM-G965F)"
 echo "3) crownlte (SM-N960F)"
 echo ""
 echo "4) Build ZIP for all 3 F devices"
-echo "5) Build GitHub Release ZIPs (2 ZIPs: Enforcing + Permissive)"
+echo "5) Build GitHub Release ZIPs (4 ZIPs: Enforcing, Permissive, KSU-SUSFS Enforcing, KSU-SUSFS Permissive)"
 echo ""
 echo "6) Abort"
 echo "----------------------------------------------"
