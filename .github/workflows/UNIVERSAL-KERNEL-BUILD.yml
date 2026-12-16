@@ -206,11 +206,18 @@ jobs:
             exit 1
           fi
 
-          build_date="$(TZ=Asia/Kolkata date +%d.%m.%Y)"
-          echo "BUILD_DATE=$build_date" >> "$GITHUB_ENV"
-          output="DS-ACK-V1.16-${DEVICE}-${build_date}-#${RUN_NUMBER}.img"
+          source_name="$(basename -- "${images[0]}")"
+          if [[ "$source_name" != *.img ]]; then
+            echo "ERROR: Apollo output does not have an .img extension: $source_name"
+            exit 1
+          fi
+
+          # Preserve Apollo's IMG basename exactly; append only this workflow run number.
+          output="${source_name%.img}-#${RUN_NUMBER}.img"
+          artifact_name="${output%.img}"
           cp -- "${images[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
+          echo "ARTIFACT_NAME=$artifact_name" >> "$GITHUB_ENV"
           echo "Validated output: $output"
 
       - name: Stage and validate All Devices ZIP
@@ -240,7 +247,7 @@ jobs:
         if: inputs.device != 'All Devices'
         uses: actions/upload-artifact@v4
         with:
-          name: DS-ACK-V1.16-${{ inputs.device }}-${{ env.BUILD_DATE }}-#${{ github.run_number }}
+          name: ${{ env.ARTIFACT_NAME }}
           path: ${{ runner.temp }}/kernel-artifact/*.img
           if-no-files-found: error
           retention-days: 14
