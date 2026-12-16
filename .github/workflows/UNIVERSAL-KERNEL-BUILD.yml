@@ -187,6 +187,8 @@ jobs:
           # The blank root-solution answer deliberately accepts the default
           # configured by this branch's own apollo.sh (KSU/BakaSU/SukiSU).
           if [[ "$TARGET" == "5" ]]; then
+            # Pass the selected clean-build setting into Apollo's four-variant build.
+            export APOLLO_CLEAN_BUILD="$CLEAN_TARGET"
             # Apollo menu option 5 builds all four universal ZIP variants.
             printf '5\n' | bash ./apollo.sh
           else
@@ -217,8 +219,9 @@ jobs:
             exit 1
           fi
 
-          # Preserve Apollo's IMG basename exactly; append only this workflow run number.
-          output="${source_name%.img}-#${RUN_NUMBER}.img"
+          # Apollo already includes the GitHub Actions run number in the IMG basename.
+          # Preserve it unchanged to avoid duplicating the run number.
+          output="$source_name"
           artifact_name="${output%.img}"
           cp -- "${images[0]}" "$RUNNER_TEMP/kernel-artifact/$output"
           test -s "$RUNNER_TEMP/kernel-artifact/$output"
