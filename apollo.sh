@@ -55,15 +55,10 @@ CR_PLATFORM=13.0.0
 CR_DATE=$(date +%d.%m.%Y)
 CR_KERNEL_DATE=$(date +%d.%m.%Y)
 CR_RUN_TAG="#${GITHUB_RUN_NUMBER:-local}"
-# General init
-export KSU_MANUAL_HOOK=y
-export CONFIG_KSU_MANUAL_HOOK=y
 # KernelSU-Next: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
 CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
 CR_KSU_TAG=v3.4.2
 CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
-export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
-export KSU_VERSION_OVERRIDE=33355
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
 export ARCH="$CR_ARCH"
@@ -78,21 +73,11 @@ CR_VARIANT_G965F=G965F
 # Device specific Variables [SM-N960F]
 CR_CONFIG_N960=crownlte_defconfig
 CR_VARIANT_N960F=N960F
-# Device specific Variables [SM-G960N]
-CR_CONFIG_G960N=starlte_defconfig
-CR_VARIANT_G960N=G960N
-# Device specific Variables [SM-G965N]
-CR_CONFIG_G965N=star2lte_defconfig
-CR_VARIANT_G965N=G965N
-# Device specific Variables [SM-N960N]
-CR_CONFIG_N960N=crownlte_defconfig
-CR_VARIANT_N960N=N960N
 # Common configs
 CR_CONFIG_9810=exynos9810_defconfig
 CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
-CR_CONFIG_KOR=kor_defconfig
 CR_SELINUX="2"
 CR_KSU="n"
 CR_CLEAN="n"
@@ -164,7 +149,13 @@ export STRIP=$CR_CLANG/bin/llvm-strip
 export LLVM=1
 export KALLSYMS_EXTRA_PASS=1
 export ARCH=arm64 && export SUBARCH=arm64
-compile="make ARCH=arm64 CC=clang"
+kernel_make() {
+  if command -v ccache >/dev/null 2>&1; then
+    make ARCH=arm64 CC="ccache clang" "$@"
+  else
+    make ARCH=arm64 CC=clang "$@"
+  fi
+}
 CR_COMPILER_ARG="$CR_CLANG"
 CR_COMPILER_DISPLAY="Google Clang 20.0.0 (R547379)"
 }
@@ -174,7 +165,7 @@ CR_COMPILER_DISPLAY="Google Clang 20.0.0 (R547379)"
 BUILD_CLEAN()
 {
 if [[ "$CR_CLEAN" =~ ^[yY]$ ]]; then
-     $compile clean && $compile mrproper
+     kernel_make clean && kernel_make mrproper
      rm -r -f $CR_DTB
      rm -r -f $CR_KERNEL
      rm -rf $CR_DTS/.*.tmp
@@ -303,12 +294,21 @@ BUILD_GENERATE_CONFIG()
     echo " No split config support! "
   else
     echo " Device - $CR_CONFIG_SPLIT "
-    cat $CR_DEFCONFIG/$CR_CONFIG_SPLIT >> $CR_DEFCONFIG/tmp_defconfig
+    cat "$CR_DEFCONFIG/$CR_CONFIG_SPLIT" >> "$CR_DEFCONFIG/tmp_defconfig" || {
+      echo "ERROR: Split defconfig not found or unreadable: $CR_CONFIG_SPLIT"
+      exit 1
+    }
   fi
   echo " Region	- $CR_CONFIG_REGION "
-  cat $CR_DEFCONFIG/$CR_CONFIG_REGION >> $CR_DEFCONFIG/tmp_defconfig
+  cat "$CR_DEFCONFIG/$CR_CONFIG_REGION" >> "$CR_DEFCONFIG/tmp_defconfig" || {
+    echo "ERROR: Region defconfig not found or unreadable: $CR_CONFIG_REGION"
+    exit 1
+  }
   echo " Apollo	- $CR_CONFIG_APOLLO "
-  cat $CR_DEFCONFIG/$CR_CONFIG_APOLLO >> $CR_DEFCONFIG/tmp_defconfig
+  cat "$CR_DEFCONFIG/$CR_CONFIG_APOLLO" >> "$CR_DEFCONFIG/tmp_defconfig" || {
+    echo "ERROR: Apollo defconfig not found or unreadable: $CR_CONFIG_APOLLO"
+    exit 1
+  }
   if [ $CR_SELINUX = "1" ]; then
     echo " Building SELinux Permissive Kernel"
     echo "CONFIG_ALWAYS_PERMISSIVE=y" >> $CR_DEFCONFIG/tmp_defconfig
@@ -318,6 +318,10 @@ BUILD_GENERATE_CONFIG()
   fi
   DETECT_SUSFS_STATUS
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+    export KSU_MANUAL_HOOK=y
+    export CONFIG_KSU_MANUAL_HOOK=y
+    export KSU_VERSION_TAG_OVERRIDE="$CR_KSU_TAG"
+    export KSU_VERSION_OVERRIDE=33355
     echo " Building KernelSU"
     if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
       echo " KernelSU-Next must be at $CR_KSU_PIN (git submodule update --init)"
@@ -341,19 +345,26 @@ BUILD_GENERATE_CONFIG()
       echo "# CONFIG_KSU_SUSFS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
     fi
   else
+    unset KSU_MANUAL_HOOK CONFIG_KSU_MANUAL_HOOK
+    unset KSU_VERSION_TAG_OVERRIDE KSU_VERSION_OVERRIDE
     echo "# CONFIG_KSU is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
     echo "# CONFIG_KSU_SUSFS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
     CR_SUSFS_STATUS="Disabled"
     zver=$zver-No-Root
   fi
+  if [ "$CR_SELINUX" = "1" ]; then
+    CR_SELINUX_SUFFIX="Permissive"
+  else
+    CR_SELINUX_SUFFIX="Enforcing"
+  fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     if [ "$CR_SUSFS_STATUS" = "Yes" ]; then
-      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-SUSFS-$CR_RUN_TAG.img"
+      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE-KSU-SUSFS-$CR_SELINUX_SUFFIX-$CR_RUN_TAG.img"
     else
-      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-KSU-$CR_RUN_TAG.img"
+      CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE-KSU-$CR_SELINUX_SUFFIX-$CR_RUN_TAG.img"
     fi
   else
-    CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_RUN_TAG.img"
+    CR_IMG_FILE_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE-$CR_SELINUX_SUFFIX-$CR_RUN_TAG.img"
   fi
   echo " $CR_VARIANT config generated "
   echo " "
@@ -420,9 +431,9 @@ BUILD_ZIMAGE()
 	echo "Building zImage for $CR_VARIANT"
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
-	$compile "$CR_CONFIG" || { echo "Defconfig generation failed"; exit 1; }
+	kernel_make "$CR_CONFIG" || { echo "Defconfig generation failed"; exit 1; }
 	echo "Make Kernel with $CR_COMPILER_ARG"
-	$compile CONFIG_DEBUG_SECTION_MISMATCH=y -j"$CR_JOBS" || { echo "Kernel compilation failed"; exit 1; }
+	kernel_make CONFIG_DEBUG_SECTION_MISMATCH=y -j"$CR_JOBS" || { echo "Kernel compilation failed"; exit 1; }
 	if [ ! -e $CR_KERNEL ]; then
 	echo "Image Failed to Compile"
 	echo " Abort "
@@ -513,27 +524,6 @@ BUILD()
 		CR_VARIANT=$CR_VARIANT_N960F
 		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y"
 	fi
-	if [ "$CR_TARGET" = "4" ]; then
-		echo " Galaxy S9 KOR (G960N)"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G960N
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G960N
-		export "CONFIG_MACH_EXYNOS9810_STARLTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "5" ]; then
-		echo " Galaxy S9+ KOR (G965N)"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G965N
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G965N
-		export "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "6" ]; then
-		echo " Galaxy Note9 KOR (N960N)"
-		CR_CONFIG_SPLIT=$CR_CONFIG_N960N
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_N960N
-		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR=y"
-	fi
 	CR_CONFIG=$CR_CONFIG_9810
 	BUILD_COMPILER
 	BUILD_CLEAN
@@ -601,7 +591,12 @@ echo " Two rooted ZIPs include KernelSU-Next and SUSFS."
 echo "----------------------------------------------"
 
 CR_MKZIP="y"
-CR_CLEAN="n"
+# Allow the Universal Workflow to apply its Clean Build selection to all four packages.
+# Local/manual runs retain the existing Dirty Build default unless explicitly overridden.
+CR_CLEAN="${APOLLO_CLEAN_BUILD:-n}"
+if ! [[ "$CR_CLEAN" =~ ^[yY]$ ]]; then
+  CR_CLEAN="n"
+fi
 mkdir -p "$CR_PRODUCT"
 
 echo "=== [0/6] Initial Workspace Cleanup ==="
@@ -862,7 +857,7 @@ echo " "
 read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
 
-if ! [[ "$CR_TARGET" =~ ^([1-4])$ ]]; then
+if ! [[ "$CR_TARGET" =~ ^([1-3])$ ]]; then
     CR_TARGET=$DEFAULT_TARGET
     echo " Invalid target, defaulting to crownlte (SM-N960F)"
 fi
