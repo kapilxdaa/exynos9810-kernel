@@ -240,7 +240,7 @@ jobs:
 
           if [[ "${#archives[@]}" -ne 4 ]]; then
             echo "ERROR: Expected exactly four All Devices ZIPs in Apollo/Product; found ${#archives[@]}."
-            printf '%s\\n' "${archives[@]}"
+            printf '%s\n' "${archives[@]}"
             exit 1
           fi
 
