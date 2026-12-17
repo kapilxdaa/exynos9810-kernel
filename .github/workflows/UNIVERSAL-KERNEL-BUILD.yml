@@ -6,7 +6,7 @@ on:
       source_branch:
         description: "Source branch to build (default branch ya exact branch name)"
         required: true
-        default: "duhan-(4.9.337)"
+        default: "ksu-susfs"
         type: string
       device:
         description: "Select device target"
