@@ -432,7 +432,7 @@ BUILD_ZIMAGE()
 	# Keep the About Phone kernel version separate from build-option and package names.
 	CR_KERNEL_VERSION_NAME="$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_KERNEL_DATE"
 	if [[ "$CR_KSU" =~ ^[yY]$ ]] && [ "$CR_SUSFS_STATUS" = "Yes" ]; then
-		CR_KERNEL_VERSION_NAME="$CR_KERNEL_VERSION_NAME-KSU"
+		CR_KERNEL_VERSION_NAME="$CR_KERNEL_VERSION_NAME-KSU-SUSFS"
 	fi
 	if [ "$CR_SELINUX" = "1" ]; then
 		CR_KERNEL_VERSION_NAME="$CR_KERNEL_VERSION_NAME-Permissive"
