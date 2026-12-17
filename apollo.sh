@@ -262,7 +262,7 @@ BUILD_OPTIONS()
 	fi
 	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
 		if [ -n "$KSU_VERSION" ]; then
-		printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_VERSION ($KSU_GIT_TAG)"
+		printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_GIT_TAG ($KSU_VERSION)"
 		else
 		printf " %-23s - %s\n" "KernelSU-Next" "Enabled"
 		fi
@@ -403,7 +403,7 @@ BUILD_OUT()
 	fi
   if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
     if [ -n "$KSU_VERSION" ]; then
-      printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_VERSION ($KSU_GIT_TAG)"
+      printf " %-23s - %s\n" "KernelSU-Next Version" "$KSU_GIT_TAG ($KSU_VERSION)"
     else
       printf " %-23s - %s\n" "KernelSU-Next" "Enabled"
     fi
