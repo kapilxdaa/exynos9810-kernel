@@ -218,15 +218,16 @@ DETECT_SUSFS_STATUS()
 		return
 	fi
 
-	CR_SUSFS_CONFIG=$(grep -E '^CONFIG_KSU_SUSFS=y$' "$CR_DEFCONFIG/tmp_defconfig" | tail -n 1)
-	case "$CR_SUSFS_CONFIG" in
-		"CONFIG_KSU_SUSFS=y")
-			CR_SUSFS_STATUS="Yes"
-			;;
-		*)
-			CR_SUSFS_STATUS="Disabled"
-			;;
-	esac
+	# Check SUSFS build integration, not tmp_defconfig: the SUSFS option is
+	# appended below, so checking tmp_defconfig here always reports Disabled.
+	if ! grep -Fq 'obj-$(CONFIG_KSU_SUSFS) += susfs.o' "$CR_DIR/fs/Makefile" ||
+	   ! grep -Fq '+config KSU_SUSFS' "$CR_KSU_PATCH"; then
+		echo "ERROR: SUSFS source/Kconfig integration is incomplete."
+		CR_SUSFS_STATUS="Disabled"
+		return
+	fi
+
+	CR_SUSFS_STATUS="Yes"
 }
 
 
@@ -443,6 +444,22 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_KERNEL_VERSION_NAME
 	echo "Make $CR_CONFIG"
 	kernel_make "$CR_CONFIG" || { echo "Defconfig generation failed"; exit 1; }
+
+	# Validate the resolved Kconfig, so we never label/package a non-SUSFS kernel
+	# as KSU-SUSFS even if the source files are present.
+	if [[ "$CR_KSU" =~ ^[yY]$ && "$CR_SUSFS_STATUS" = "Yes" ]]; then
+		if ! grep -qx 'CONFIG_KSU_SUSFS=y' "$CR_DIR/.config"; then
+			echo "ERROR: SUSFS was requested but CONFIG_KSU_SUSFS is not enabled in .config."
+			echo "Check KernelSU-Next Kconfig integration and SUSFS dependencies."
+			exit 1
+		fi
+	else
+		if grep -qx 'CONFIG_KSU_SUSFS=y' "$CR_DIR/.config"; then
+			echo "ERROR: Unexpected SUSFS configuration while SUSFS is disabled."
+			exit 1
+		fi
+	fi
+
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	kernel_make CONFIG_DEBUG_SECTION_MISMATCH=y -j"$CR_JOBS" || { echo "Kernel compilation failed"; exit 1; }
 	if [ ! -e $CR_KERNEL ]; then
