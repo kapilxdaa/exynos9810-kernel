@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.device }} (KSU${{ inputs.selinux }})
+    name: Build ${{ inputs.device }} (KSU ${{ inputs.selinux }})
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -84,7 +84,7 @@ jobs:
           rm -rf "$COMPILER_ROOT"
           ln -s "$TOOLCHAIN_ROOT" "$COMPILER_ROOT"
 
-          if [[ ! -x "$TOOLCHAIN/bin/clang" \vert{}\vert{} ! -d "$TOOLCHAIN/lib" ]]; then
+          if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
             echo "Cache miss: Downloading Google Clang 20.0.0 r547379..."
             rm -rf "$TOOLCHAIN"
             mkdir -p "$TOOLCHAIN"
@@ -188,7 +188,7 @@ jobs:
             fi
             output="DS-ACK-V1.16-${MODEL}-${build_date}-KSU-SuSFS${selinux_suffix}#${RUN_NUMBER}.img"
             cp -- "${images[0]}" "$RUNNER_TEMP/kernel-output/$output"
-            echo "ARTIFACT_NAME=${output\%.img}" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=${output%.img}" >> "$GITHUB_ENV"
           else
             mapfile -t archives < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' | sort)
             if [[ "${#archives[@]}" -ne 1 ]]; then
@@ -198,7 +198,7 @@ jobs:
             unzip -t "${archives[0]}"
             output="DS-ACK-V1.16-Exy9810-${build_date}-KSU-SuSFS${selinux_suffix}#${RUN_NUMBER}.zip"
             cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-output/$output"
-            echo "ARTIFACT_NAME=${output\%.zip}" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=${output%.zip}" >> "$GITHUB_ENV"
           fi
 
           test -s "$RUNNER_TEMP/kernel-output/$output"
