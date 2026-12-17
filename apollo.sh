@@ -865,7 +865,7 @@ echo " "
 read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
 
-if ! [[ "$CR_TARGET" =~ ^([1-3])$ ]]; then
+if ! [[ "$CR_TARGET" =~ ^([1-4])$ ]]; then
     CR_TARGET=$DEFAULT_TARGET
     echo " Invalid target, defaulting to crownlte (SM-N960F)"
 fi
