@@ -211,6 +211,48 @@ jobs:
               exit 1
             fi
             unzip -t "${archives[0]}"
+
+            # Verify the archive matches the Apollo installer layout.
+            python3 - "${archives[0]}" <<'PY'
+          import sys
+          import zipfile
+
+          archive = sys.argv[1]
+          required = {
+              "LICENSE",
+              "META-INF/com/google/android/update-binary",
+              "META-INF/com/google/android/updater-script",
+              "floyd/installer-info",
+              "floyd/G960F-kernel",
+              "floyd/G960F-dtb",
+              "floyd/G965F-kernel",
+              "floyd/G965F-dtb",
+              "floyd/N960F-kernel",
+              "floyd/N960F-dtb",
+              "floyd/tools/bsdiff",
+              "floyd/tools/busybox",
+              "floyd/tools/magiskboot",
+          }
+          expected_roots = {"LICENSE", "META-INF", "floyd"}
+
+          with zipfile.ZipFile(archive) as package:
+              entries = {name for name in package.namelist() if not name.endswith("/")}
+              roots = {name.split("/", 1)[0] for name in entries}
+              missing = sorted(required - entries)
+              empty = sorted(name for name in required & entries if package.getinfo(name).file_size == 0)
+              unexpected_roots = sorted(roots - expected_roots)
+              if missing or empty or unexpected_roots:
+                  if missing:
+                      print("Missing ZIP entries:", *missing, sep="\n  ")
+                  if empty:
+                      print("Empty ZIP entries:", *empty, sep="\n  ")
+                  if unexpected_roots:
+                      print("Unexpected ZIP root entries:", *unexpected_roots, sep="\n  ")
+                  raise SystemExit("ERROR: Flashable ZIP structure validation failed.")
+
+          print("Apollo flashable ZIP structure verified.")
+          PY
+
             output="DS-ACK-V1.16-EXY9810-${build_date}-KSU-SUSFS${selinux_suffix}#${RUN_NUMBER}.zip"
             cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-output/$output"
             echo "ARTIFACT_NAME=${output%.zip}" >> "$GITHUB_ENV"
