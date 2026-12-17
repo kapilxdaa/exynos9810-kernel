@@ -239,15 +239,18 @@ jobs:
               entries = {name for name in package.namelist() if not name.endswith("/")}
               roots = {name.split("/", 1)[0] for name in entries}
               missing = sorted(required - entries)
+              unexpected_entries = sorted(entries - required)
               empty = sorted(name for name in required & entries if package.getinfo(name).file_size == 0)
               unexpected_roots = sorted(roots - expected_roots)
-              if missing or empty or unexpected_roots:
+              if missing or unexpected_entries or empty or unexpected_roots:
                   if missing:
-                      print("Missing ZIP entries:", *missing, sep="\n  ")
+                      print("Missing ZIP entries:", *missing, sep="\\n  ")
+                  if unexpected_entries:
+                      print("Unexpected ZIP entries:", *unexpected_entries, sep="\\n  ")
                   if empty:
-                      print("Empty ZIP entries:", *empty, sep="\n  ")
+                      print("Empty ZIP entries:", *empty, sep="\\n  ")
                   if unexpected_roots:
-                      print("Unexpected ZIP root entries:", *unexpected_roots, sep="\n  ")
+                      print("Unexpected ZIP root entries:", *unexpected_roots, sep="\\n  ")
                   raise SystemExit("ERROR: Flashable ZIP structure validation failed.")
 
           print("Apollo flashable ZIP structure verified.")
