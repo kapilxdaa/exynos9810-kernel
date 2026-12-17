@@ -39,7 +39,7 @@ else
 fi
 
 if [ -z "$KBUILD_BUILD_TIMESTAMP" ]; then
-	TIMESTAMP=`date`
+	TIMESTAMP=`TZ=Asia/Kolkata date`
 else
 	TIMESTAMP=$KBUILD_BUILD_TIMESTAMP
 fi
