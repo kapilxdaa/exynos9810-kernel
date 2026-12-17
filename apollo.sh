@@ -218,13 +218,13 @@ DETECT_SUSFS_STATUS()
 		return
 	fi
 
-	CR_SUSFS_CONFIG=$(grep -E '^(CONFIG_KSU_SUSFS=(y|m|n)|# CONFIG_KSU_SUSFS is not set)$' "$CR_DEFCONFIG/tmp_defconfig" | tail -n 1)
+	CR_SUSFS_CONFIG=$(grep -E '^CONFIG_KSU_SUSFS=y$' "$CR_DEFCONFIG/tmp_defconfig" | tail -n 1)
 	case "$CR_SUSFS_CONFIG" in
-		"# CONFIG_KSU_SUSFS is not set"|"CONFIG_KSU_SUSFS=n")
-			CR_SUSFS_STATUS="Disabled"
+		"CONFIG_KSU_SUSFS=y")
+			CR_SUSFS_STATUS="Yes"
 			;;
 		*)
-			CR_SUSFS_STATUS="Yes"
+			CR_SUSFS_STATUS="Disabled"
 			;;
 	esac
 }
@@ -574,7 +574,7 @@ echo "----------------------------------------------"
 echo " DEBUG : Debug build initiated "
 CR_TARGET=3
 CR_COMPILER=4
-CR_SELINUX=0
+CR_SELINUX=2
 CR_KSU="y"
 CR_CLEAN="n"
 CR_MKZIP="n"
