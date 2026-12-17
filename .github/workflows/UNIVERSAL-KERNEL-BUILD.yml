@@ -6,7 +6,7 @@ on:
       source_branch:
         description: "Source branch to build (default branch ya exact branch name)"
         required: true
-        default: "BakaSU-SUSFS-2.4.0"
+        default: "ksu-susfs"
         type: string
       device:
         description: "Select device target"
