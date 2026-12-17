@@ -1,0 +1,33 @@
+name: Apply BakaSU SUSFS test patch
+on:
+  push:
+    branches:
+      - test/BakaSU-SUSFS-v2.4.0-patch
+    paths:
+      - Kapil-BakaSU-SUSFS-v2.4.0.patch
+permissions:
+  contents: write
+jobs:
+  apply:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/BakaSU-SUSFS-v2.4.0-patch
+          fetch-depth: 0
+      - name: Apply patch safely
+        shell: bash
+        run: |
+          set -euo pipefail
+          PATCH="Kapil-BakaSU-SUSFS-v2.4.0.patch"
+          test -s "$PATCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git apply --3way --check "$PATCH"
+          git apply --3way "$PATCH"
+          rm -f "$PATCH"
+          rm -f .github/workflows/apply-bakasu-susfs-patch.yml
+          git add -A
+          git commit -m "Integrate BakaSU SUSFS v2.4.0 patch on test branch"
+          git push origin HEAD:test/BakaSU-SUSFS-v2.4.0-patch
