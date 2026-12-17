@@ -51,7 +51,10 @@ CR_JOBS=$(nproc --all)
 # Target Android version
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
-# Current Date (15.12.2026 format)
+# Use India Standard Time for build dates and kernel compile timestamp.
+export TZ=Asia/Kolkata
+export KBUILD_BUILD_TIMESTAMP="$(date)"
+# Current Date (DD.MM.YYYY format, IST)
 CR_DATE=$(date +%d.%m.%Y)
 CR_KERNEL_DATE=$(date +%d.%m.%Y)
 CR_RUN_TAG="#${GITHUB_RUN_NUMBER:-local}"
