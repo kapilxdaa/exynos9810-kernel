@@ -1,4 +1,4 @@
-name: Exynos9810 Universal Kernel Builder
+name: Exynos9810 BakaSU-SUSFS Kernel
 
 on:
   workflow_dispatch:
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.device }} (KSU ${{ inputs.selinux }})
+    name: Build ${{ inputs.device }} (BakaSU ${{ inputs.selinux }})
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -153,7 +153,7 @@ jobs:
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          # Input order: Target, Compiler (4=Clang 20), SELinux (1=Permissive / 2=Enforcing), KSU (y), Clean (y/n)
+          # Input order: Target, Compiler (4=Clang 20), SELinux (1=Permissive / 2=Enforcing), BakaSU (y), Clean (y/n)
           if [[ "$TARGET" == "4" ]]; then
             # Target 4 (All 3 Devices) me extra prompt aata hai: Build Flashable ZIP? (y/n)
             printf '%s\n' "$TARGET" "4" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" "y" | bash ./apollo.sh
@@ -186,7 +186,7 @@ jobs:
               echo "ERROR: Expected 1 .img in Apollo/Product, found ${#images[@]}."
               exit 1
             fi
-            output="DS-ACK-V1.16-${MODEL}-${build_date}-KSU-SuSFS${selinux_suffix}#${RUN_NUMBER}.img"
+            output="DS-ACK-V1.16-${MODEL}-${build_date}-BakaSU-SUSFS${selinux_suffix}#${RUN_NUMBER}.img"
             cp -- "${images[0]}" "$RUNNER_TEMP/kernel-output/$output"
             echo "ARTIFACT_NAME=${output%.img}" >> "$GITHUB_ENV"
           else
@@ -196,7 +196,7 @@ jobs:
               exit 1
             fi
             unzip -t "${archives[0]}"
-            output="DS-ACK-V1.16-Exy9810-${build_date}-KSU-SuSFS${selinux_suffix}#${RUN_NUMBER}.zip"
+            output="DS-ACK-V1.16-Exy9810-${build_date}-BakaSU-SUSFS${selinux_suffix}#${RUN_NUMBER}.zip"
             cp -- "${archives[0]}" "$RUNNER_TEMP/kernel-output/$output"
             echo "ARTIFACT_NAME=${output%.zip}" >> "$GITHUB_ENV"
           fi
