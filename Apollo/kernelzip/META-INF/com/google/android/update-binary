@@ -74,14 +74,12 @@ esac
 
 ui_print "- Device : $DEVICE_NAME"
 ui_print "- Model  : $DEVICE_MODEL"
-ui_print "- Status : Supported"
 ui_print " "
 ui_print "Installation Details"
 ui_print " "
 ui_print "- Kernel    : DS-ACK $KERNEL_VERSION"
 ui_print "- KernelSU  : $KSU_VERSION"
 ui_print "- SUSFS     : $SUSFS_VERSION"
-ui_print "- Android   : $ANDROID_VERSION"
 ui_print " "
 
 ui_print "- Preparing Installation..."
