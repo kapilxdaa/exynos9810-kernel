@@ -223,8 +223,7 @@ DETECT_SUSFS_STATUS()
 	if ! grep -Fq 'obj-$(CONFIG_KSU_SUSFS) += susfs.o' "$CR_DIR/fs/Makefile" ||
 	   ! grep -Fq '+config KSU_SUSFS' "$CR_KSU_PATCH"; then
 		echo "ERROR: SUSFS source/Kconfig integration is incomplete."
-		CR_SUSFS_STATUS="Disabled"
-		return
+		exit 1
 	fi
 
 	CR_SUSFS_STATUS="Yes"
