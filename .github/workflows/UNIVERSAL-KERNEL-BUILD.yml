@@ -29,7 +29,7 @@ on:
       clean_build:
         description: "Clean build"
         required: true
-        default: "No"
+        default: "Yes"
         type: choice
         options:
           - "Yes"
