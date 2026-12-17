@@ -19,7 +19,7 @@ on:
           - "N9 (N960F)"
           - "All 3 Devices"
       selinux:
-        description: "SELinux mode"
+        description: "Single-device: Enforcing or Permissive. All 3 Devices: Enforcing only."
         required: true
         default: "Enforcing"
         type: choice
@@ -44,7 +44,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.device }} (${{ inputs.selinux }})
+    name: Build ${{ inputs.device }} (${{ inputs.device == 'All 3 Devices' && 'Enforcing' || inputs.selinux }})
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
@@ -136,11 +136,25 @@ jobs:
               ;;
           esac
 
-          case "$SELINUX" in
-            Permissive) echo "selinux=1" >> "$GITHUB_OUTPUT" ;;
-            Enforcing)  echo "selinux=2" >> "$GITHUB_OUTPUT" ;;
-            *) echo "Unsupported SELinux mode: $SELINUX"; exit 1 ;;
-          esac
+          if [[ "$DEVICE" == "All 3 Devices" ]]; then
+            echo "selinux=2" >> "$GITHUB_OUTPUT"
+            echo "selinux_name=Enforcing" >> "$GITHUB_OUTPUT"
+          else
+            case "$SELINUX" in
+              Permissive)
+                echo "selinux=1" >> "$GITHUB_OUTPUT"
+                echo "selinux_name=Permissive" >> "$GITHUB_OUTPUT"
+                ;;
+              Enforcing)
+                echo "selinux=2" >> "$GITHUB_OUTPUT"
+                echo "selinux_name=Enforcing" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "Unsupported SELinux mode: $SELINUX"
+                exit 1
+                ;;
+            esac
+          fi
 
           case "$CLEAN_BUILD" in
             Yes) echo "clean=y" >> "$GITHUB_OUTPUT" ;;
@@ -181,7 +195,7 @@ jobs:
         env:
           DEVICE: ${{ inputs.device }}
           MODEL: ${{ steps.selections.outputs.model }}
-          SELINUX: ${{ inputs.selinux }}
+          SELINUX: ${{ steps.selections.outputs.selinux_name }}
           RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
