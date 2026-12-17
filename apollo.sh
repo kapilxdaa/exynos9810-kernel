@@ -79,7 +79,7 @@ CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
 CR_SELINUX="2"
-CR_KSU="n"
+CR_KSU="y"
 CR_CLEAN="n"
 CR_ALL_MODE="n"
 # Default Compilation
@@ -860,7 +860,7 @@ echo "1) SELinux Permissive "  "2) SELinux Enforcing"
 echo " "
 read -p "Please select your SElinux mode (1-2) > " CR_SELINUX
 echo " "
-read -p "Enable KernelSU? (y/n) > " CR_KSU
+CR_KSU="y"  # KernelSU is always enabled; no interactive root selection.
 echo " "
 read -p "Clean Builds? (y/n) > " CR_CLEAN
 echo " "
@@ -876,9 +876,6 @@ if ! [[ "$CR_SELINUX" =~ ^[1-2]$ ]]; then
     CR_SELINUX=$DEFAULT_SELINUX
 fi
 
-if ! [[ "$CR_KSU" =~ ^[yYnN]$ ]]; then
-    CR_KSU=$DEFAULT_KSU
-fi
 if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
     CR_CLEAN=$DEFAULT_CLEAN
 fi
