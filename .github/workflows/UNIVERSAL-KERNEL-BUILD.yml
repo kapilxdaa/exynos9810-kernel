@@ -6,7 +6,7 @@ on:
       source_branch:
         description: "Source branch to build (default branch ya exact branch name)"
         required: true
-        default: "kapil"
+        default: "Kapil"
         type: string
       device:
         description: "Select device target"
