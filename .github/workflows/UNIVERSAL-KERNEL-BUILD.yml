@@ -105,6 +105,7 @@ jobs:
           DEVICE: ${{ inputs.device }}
           SELINUX: ${{ inputs.selinux }}
           CLEAN_BUILD: ${{ inputs.clean_build }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
         run: |
           set -euo pipefail
 
@@ -122,7 +123,11 @@ jobs:
               echo "model=N960F" >> "$GITHUB_OUTPUT"
               ;;
             "All 3 Devices")
-              echo "target=4" >> "$GITHUB_OUTPUT"
+              if [[ "$SOURCE_BRANCH" == "ksu-susfs" ]]; then
+                echo "target=4" >> "$GITHUB_OUTPUT"
+              else
+                echo "target=7" >> "$GITHUB_OUTPUT"
+              fi
               echo "model=Exy9810" >> "$GITHUB_OUTPUT"
               ;;
             *)
@@ -149,16 +154,26 @@ jobs:
           TARGET: ${{ steps.selections.outputs.target }}
           SELINUX_TARGET: ${{ steps.selections.outputs.selinux }}
           CLEAN_TARGET: ${{ steps.selections.outputs.clean }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
           TERM: xterm
           TZ: Asia/Kolkata
         run: |
           set -euo pipefail
-          # Input order: Target, Compiler (4=Clang 20), SELinux (1=Permissive / 2=Enforcing), Root method enable (y), Clean (y/n)
-          if [[ "$TARGET" == "4" ]]; then
-            # Target 4 (All 3 Devices) me extra prompt aata hai: Build Flashable ZIP? (y/n)
-            printf '%s\n' "$TARGET" "4" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" "y" | bash ./apollo.sh
+          # Root is always enabled. Google Clang 20.0.0-r547379 is pinned for every build.
+          if [[ "$SOURCE_BRANCH" == "ksu-susfs" ]]; then
+            # ksu-susfs locks Clang 20 and does not ask for a compiler or ZIP confirmation.
+            printf '%s\n' "$TARGET" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" | bash ./apollo.sh
+          elif [[ "$SOURCE_BRANCH" == "duhan-(4.9.337)" ]]; then
+            # Duhan asks for compiler; target 7 is the all-device ZIP path and asks ZIP confirmation.
+            if [[ "$TARGET" == "7" ]]; then
+              printf '%s\n' "$TARGET" "4" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" "y" | bash ./apollo.sh
+            else
+              printf '%s\n' "$TARGET" "4" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" | bash ./apollo.sh
+            fi
           else
-            printf '%s\n' "$TARGET" "4" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" | bash ./apollo.sh
+            echo "Unsupported branch prompt layout: $SOURCE_BRANCH"
+            echo "Add and verify this branch's apollo.sh prompt mapping before building."
+            exit 1
           fi
 
       - name: Stage and rename output file
