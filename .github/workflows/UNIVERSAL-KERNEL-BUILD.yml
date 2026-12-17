@@ -162,7 +162,7 @@ jobs:
           # Root is always enabled. Google Clang 20.0.0-r547379 is pinned for every build.
           if [[ "$SOURCE_BRANCH" == "ksu-susfs" ]]; then
             # ksu-susfs locks Clang 20 and does not ask for a compiler or ZIP confirmation.
-            printf '%s\n' "$TARGET" "$SELINUX_TARGET" "y" "$CLEAN_TARGET" | bash ./apollo.sh
+            printf '%s\n' "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
           elif [[ "$SOURCE_BRANCH" == "duhan-(4.9.337)" ]]; then
             # Duhan asks for compiler; target 7 is the all-device ZIP path and asks ZIP confirmation.
             if [[ "$TARGET" == "7" ]]; then
