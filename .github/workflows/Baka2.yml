@@ -1,4 +1,4 @@
-name: BakaSU (Exynos9810)
+name: BakaSU2
 
 on:
   workflow_dispatch:
