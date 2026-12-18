@@ -531,7 +531,23 @@ PACK_KERNEL_ZIP()
 	if [ "$CR_TARGET" = "3" ]; then
 		echo " Generating ZIP Package for $zver"
 		mkdir -p "$CR_PRODUCT"
-		sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
+
+		LINUX_VERSION=$(make -s kernelversion 2>/dev/null)
+		KSU_DISPLAY="${KSU_GIT_TAG:-$CR_KSU_TAG} (${KSU_VERSION:-$KSU_VERSION_OVERRIDE})"
+		if [ "$SUSFS_DETECTED" = "y" ]; then
+			SUSFS_DISPLAY="${SUSFS_VERSION:-Enabled}"
+		else
+			SUSFS_DISPLAY=""
+		fi
+
+		cat <<EOF > "$CR_OUTZIP/floyd/installer-info"
+LINUX_VERSION=${LINUX_VERSION}
+RELEASE_VERSION=${CR_NAME} ${CR_VERSION}
+KSU_VERSION=${KSU_DISPLAY}
+SUSFS_VERSION=${SUSFS_DISPLAY}
+SELINUX=Enforcing
+EOF
+
 		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
 		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
 		echo " "
