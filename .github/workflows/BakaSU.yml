@@ -77,3 +77,29 @@ jobs:
       - name: Check compiled KSU objects
         run: |
           find . \( -path '*/kernelsu/*.o' -o -path '*/BakaSU/kernel/*.o' \) 2>/dev/null | head -n 30 || true
+
+      - name: Verify and Stage Kernel Image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/kernel-output"
+          mapfile -t images < <(find Apollo/Product -maxdepth 1 -type f -name '*.img' -size +0c | sort)
+          if [[ "${#images[@]}" -eq 0 ]]; then
+            echo "ERROR: No non-empty .img file found in Apollo/Product."
+            find Apollo/Product -maxdepth 1 -type f -printf '%p (%s bytes)\\n' 2>/dev/null || true
+            exit 1
+          fi
+          for image in "${images[@]}"; do
+            cp -- "$image" "${RUNNER_TEMP}/kernel-output/"
+          done
+          echo "Staged kernel images:"
+          ls -lh "${RUNNER_TEMP}/kernel-output"
+
+      - name: Upload Kernel IMG Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BakaSU-Kernel-IMG
+          path: ${{ runner.temp }}/kernel-output/*.img
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
