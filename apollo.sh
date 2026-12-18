@@ -49,8 +49,10 @@ CR_JOBS=$(nproc --all)
 # Target Android version
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
-# Current Date
-CR_DATE=$(date +%d.%m.%Y)
+# Current Date & GitHub Run Suffix
+CR_DATE=$(date +%d%m%y)
+CR_RUN_SUFFIX=""
+[ -n "$GITHUB_RUN_NUMBER" ] && CR_RUN_SUFFIX="-R${GITHUB_RUN_NUMBER}"
 
 # General init
 export KSU_MANUAL_HOOK=y
@@ -191,7 +193,7 @@ BUILD_CLEAN()
 BUILD_IMAGE_NAME()
 {
 	CR_IMAGE_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE
-	zver=$CR_NAME-$CR_VERSION-$CR_DATE
+	zver=$CR_NAME-$CR_VERSION-Exynos9810-$CR_DATE
 }
 
 # Build options
@@ -316,7 +318,7 @@ BUILD_OUT()
 	printf " %-16s - %s Kb\n" "Compiled DTB" "$sizdT"
 	printf " %-16s - %s Kb\n" "Kernel Image" "$sizT"
 	printf " %-16s - %s Kb\n" "Boot Image" "$sizkT"
-	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
+	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/${CR_IMAGE_NAME}${CR_RUN_SUFFIX}.img"
 	echo "----------------------------------------------"
 }
 
@@ -377,9 +379,9 @@ PACK_BOOT_IMG()
 	fi
 	echo -n "SEANDROIDENFORCE" >> "$CR_AIK/image-new.img"
 	mkdir -p "$CR_PRODUCT" "$CR_OUT"
-	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
-	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_IMAGE_NAME.img"
-	sizkT=$(du -k "$CR_OUT/$CR_IMAGE_NAME.img" | cut -f1)
+	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/${CR_IMAGE_NAME}${CR_RUN_SUFFIX}.img"
+	mv "$CR_AIK/image-new.img" "$CR_OUT/${CR_IMAGE_NAME}${CR_RUN_SUFFIX}.img"
+	sizkT=$(du -k "$CR_OUT/${CR_IMAGE_NAME}${CR_RUN_SUFFIX}.img" | cut -f1)
 	echo " "
 	"$CR_AIK/cleanup.sh"
 	BUILD_CLEAN
@@ -535,7 +537,7 @@ PACK_KERNEL_ZIP()
 
 	# Final kernel build (N960F / crownlte)
 	if [ "$CR_TARGET" = "3" ]; then
-		echo " Generating ZIP Package for $zver"
+		echo " Generating ZIP Package for ${zver}${CR_RUN_SUFFIX}"
 		mkdir -p "$CR_PRODUCT"
 
 		LINUX_VERSION=$(make -s kernelversion 2>/dev/null)
@@ -554,13 +556,13 @@ SUSFS_VERSION=${SUSFS_DISPLAY}
 SELINUX=Enforcing
 EOF
 
-		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
-		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
+		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/${zver}${CR_RUN_SUFFIX}.zip" *)
+		sizdz=$(du -k "$CR_PRODUCT/${zver}${CR_RUN_SUFFIX}.zip" | cut -f1)
 		echo " "
 		echo "----------------------------------------------"
 		echo "$CR_NAME kernel build finished."
 		echo "Compiled Package Size = $sizdz Kb"
-		echo "$CR_PRODUCT/$zver.zip Ready"
+		echo "$CR_PRODUCT/${zver}${CR_RUN_SUFFIX}.zip Ready"
 		echo "----------------------------------------------"
 	fi
 }
