@@ -14,7 +14,7 @@ else
     OUTFD="/proc/self/fd/$2"
 fi
 ZIP=$3
-INSTALL_DATE=$(date +%d.%m.%Y)
+INSTALL_DATE=$(date +%d%m%y)
 
 ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
@@ -60,11 +60,11 @@ esac
 
 set_progress 0.10
 ui_print " "
-ui_print "===================================="
-ui_print " $RELEASE_DISPLAY Kernel Installer"
-ui_print "===================================="
-ui_print " "
-ui_print "Detecting device..."
+ui_print "=================================================="
+ui_print " $RELEASE_DISPLAY Kernel Installer For Exynos 9810"
+ui_print " Supported Models: SM-G960F / SM-G965F / SM-N960F"
+ui_print " By kapilxda"
+ui_print "=================================================="
 ui_print " "
 
 case "$device" in
@@ -194,7 +194,7 @@ fi
 ui_print " "
 ui_print "Reboot and enjoy!"
 ui_print " "
-ui_print "Thanks to @duhansysl @Redminote11tech"
+ui_print "Thanks to @duhansysl @Redminote11te"
 ui_print " "
 ui_print "Build & Installer by kapilxda"
 ui_print " "
