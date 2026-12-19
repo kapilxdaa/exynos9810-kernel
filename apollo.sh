@@ -88,6 +88,9 @@ CR_KSU="y"
 CR_MKZIP="n"
 SUSFS_DETECTED="n"
 SUSFS_VERSION=""
+SUSFS_EXPECTED_VERSION="v2.3.0"
+# Upstream non-GKI Linux 4.9 SUSFS v2.3.0 port baseline.
+SUSFS_SOURCE_COMMIT="71345ded5af28f55d76ebcdc7a9df9cea56111e1"
 KSU_EXPECTED_COMMIT="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
 
 # Default Compilation
@@ -124,6 +127,11 @@ DETECT_SUSFS()
 		echo "ERROR: SUSFS source exists but SUSFS_VERSION is missing."
 		exit 1
 	fi
+	if [ "$SUSFS_VERSION" != "$SUSFS_EXPECTED_VERSION" ]; then
+		echo "ERROR: SUSFS version mismatch. Expected $SUSFS_EXPECTED_VERSION (upstream base $SUSFS_SOURCE_COMMIT), found $SUSFS_VERSION."
+		exit 1
+	fi
+	echo "Verified SUSFS $SUSFS_VERSION (upstream Linux 4.9 port commit: $SUSFS_SOURCE_COMMIT)"
 
 	local required_files=(
 		"$CR_DIR/include/linux/susfs_def.h"
