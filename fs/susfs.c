@@ -285,13 +285,13 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 
 	err = kern_path(target_pathname, 0, &path);
 	if (err) {
-		SUSFS_LOGE("failed opening file '%s'\\n", target_pathname);
+		SUSFS_LOGE("failed opening file '%s'\n", target_pathname);
 		return err;
 	}
 
 	inode = d_backing_inode(path.dentry);
 	if (!inode || !inode->i_mapping) {
-		SUSFS_LOGE("inode || inode->i_mapping is NULL\\n");
+		SUSFS_LOGE("inode || inode->i_mapping is NULL\n");
 		err = -ENOENT;
 		goto out_path_put_path;
 	}
@@ -299,7 +299,7 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
 		fi = get_fuse_inode(inode);
 		if (!fi || !fi->inode.i_mapping) {
-			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\\n");
+			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
 			err = -ENOENT;
 			goto out_path_put_path;
 		}
@@ -336,7 +336,7 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 	else
 		set_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags);
 
-	SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, dev: %u, ino: %lu, spoofed_mnt_id: %d\\n",
+	SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, dev: %u, ino: %lu, spoofed_mnt_id: %d\n",
 			target_pathname, new_entry->is_fuse, new_entry->target_dev,
 			new_entry->is_fuse ? fi->inode.i_ino : inode->i_ino,
 			new_entry->spoofed_mnt_id);
@@ -523,7 +523,7 @@ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *ou
 	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
 		fi = get_fuse_inode(inode);
 		if (!fi || !fi->inode.i_mapping) {
-			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\\n");
+			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
 			return false;
 		}
 		if (test_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_mapping->flags)) {
@@ -533,7 +533,7 @@ __attribute__((hot)) bool susfs_is_inode_sus_kstat(struct inode *inode, bool *ou
 		return false;
 	}
 	if (!inode->i_mapping) {
-		SUSFS_LOGE("inode->i_mapping is NULL\\n");
+		SUSFS_LOGE("inode->i_mapping is NULL\n");
 		return false;
 	}
 	return test_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags);
@@ -568,7 +568,7 @@ void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *s
 	rcu_read_lock();
 	hash_for_each_possible_rcu(SUS_KSTAT_HLIST, entry, node, target_ino) {
 		if (entry->target_dev == target_dev && entry->is_fuse == is_fuse) {
-			SUSFS_LOGI("spoofing kstat for inode: %lu, dev: %u\\n",
+			SUSFS_LOGI("spoofing kstat for inode: %lu, dev: %u\n",
 					target_ino, target_dev);
 			if (entry->info.flags & KSTAT_SPOOF_INO)
 				stat->ino = entry->info.spoofed_ino;
