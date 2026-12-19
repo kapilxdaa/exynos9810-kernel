@@ -132,6 +132,38 @@ DETECT_SUSFS()
 		exit 1
 	fi
 	echo "Verified SUSFS $SUSFS_VERSION (upstream Linux 4.9 port commit: $SUSFS_SOURCE_COMMIT)"
+	# Verify the exact checked-in SUSFS implementation against SUSFS.lock.
+	local lock_file="$CR_DIR/SUSFS.lock"
+	if [ ! -s "$lock_file" ]; then
+		echo "ERROR: SUSFS.lock is missing; refusing an unlocked SUSFS build."
+		exit 1
+	fi
+	local lock_version lock_upstream_commit lock_susfs_c lock_susfs_h lock_susfs_def
+	lock_version=$(awk -F= '$1=="SUSFS_VERSION" {print $2}' "$lock_file")
+	lock_upstream_commit=$(awk -F= '$1=="UPSTREAM_COMMIT" {print $2}' "$lock_file")
+	lock_susfs_c=$(awk -F= '$1=="fs/susfs.c" {print $2}' "$lock_file")
+	lock_susfs_h=$(awk -F= '$1=="include/linux/susfs.h" {print $2}' "$lock_file")
+	lock_susfs_def=$(awk -F= '$1=="include/linux/susfs_def.h" {print $2}' "$lock_file")
+	if [ "$lock_version" != "$SUSFS_EXPECTED_VERSION" ] || [ "$lock_upstream_commit" != "$SUSFS_SOURCE_COMMIT" ]; then
+		echo "ERROR: SUSFS.lock version/upstream pin does not match apollo.sh."
+		exit 1
+	fi
+	for entry in "fs/susfs.c:$lock_susfs_c" "include/linux/susfs.h:$lock_susfs_h" "include/linux/susfs_def.h:$lock_susfs_def"; do
+		local locked_path="${entry%%:*}"
+		local locked_blob="${entry#*:}"
+		local actual_blob
+		if [ -z "$locked_blob" ]; then
+			echo "ERROR: SUSFS.lock has no blob SHA for $locked_path."
+			exit 1
+		fi
+		actual_blob=$(git -C "$CR_DIR" hash-object "$CR_DIR/$locked_path")
+		if [ "$actual_blob" != "$locked_blob" ]; then
+			echo "ERROR: Locked SUSFS file changed: $locked_path (expected $locked_blob, found $actual_blob)."
+			exit 1
+		fi
+	done
+	echo "Verified SUSFS lock: $SUSFS_VERSION | upstream $SUSFS_SOURCE_COMMIT | local files match SUSFS.lock."
+
 
 	local required_files=(
 		"$CR_DIR/include/linux/susfs_def.h"
