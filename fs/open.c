@@ -31,6 +31,9 @@
 #include <linux/ima.h>
 #include <linux/dnotify.h>
 #include <linux/compat.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
 
 #include "internal.h"
 
@@ -359,9 +362,15 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
 	return error;
 }
 
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 			 int *flags);
+#endif
+
+#ifdef CONFIG_KSU_SUSFS
+extern bool __ksu_is_allow_uid_for_current(uid_t uid);
+extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode,
+			 int *__unused_flags);
 #endif
 
 /*
@@ -378,6 +387,10 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 	struct vfsmount *mnt;
 	int res;
 	unsigned int lookup_flags = LOOKUP_FOLLOW;
+
+#ifdef CONFIG_KSU_SUSFS
+	struct filename *fname = NULL;
+#endif
 	
 #if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
 	ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
@@ -424,7 +437,15 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 
 	old_cred = override_creds(override_cred);
 retry:
+#ifdef CONFIG_KSU_SUSFS
+	fname = getname_flags(filename, lookup_flags, NULL);
+	if (!susfs_is_current_proc_no_su() &&
+	    __ksu_is_allow_uid_for_current(current_uid().val))
+		ksu_handle_faccessat(&dfd, &fname, &mode, NULL);
+	res = filename_lookup(dfd, fname, lookup_flags, &path, NULL);
+#else
 	res = user_path_at(dfd, filename, lookup_flags, &path);
+#endif
 	if (res)
 		goto out;
 
