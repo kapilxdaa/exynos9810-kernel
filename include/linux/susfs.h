@@ -96,6 +96,8 @@ struct st_susfs_sus_kstat {
 struct st_susfs_sus_kstat_hlist {
 	unsigned long                           target_ino;
 	unsigned long                           target_dev;
+	int                                     spoofed_mnt_id;
+	struct kstatfs                          spoofed_kstatfs;
 	bool                                    is_fuse;
 	struct st_susfs_sus_kstat               info;
 	struct hlist_node                       node;
