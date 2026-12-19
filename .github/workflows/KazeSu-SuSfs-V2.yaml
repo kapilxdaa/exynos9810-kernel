@@ -124,8 +124,6 @@ jobs:
           set -euo pipefail
           export CR_BUILD_DATE="$(date +%d%m%Y)"
           echo "CR_BUILD_DATE=$CR_BUILD_DATE" >> "$GITHUB_ENV"
-          echo "Build date: $CR_BUILD_DATE"
-          echo "Workflow run number: $CR_BUILD_RUN_NUMBER"
 
           case "$DEVICE_INPUT" in
             "S9 (G960F)") export CR_TARGET=1 ;;
@@ -141,9 +139,6 @@ jobs:
             *) echo "ERROR: Unknown clean selection: $CLEAN_INPUT"; exit 1 ;;
           esac
 
-          echo "Selected target: $CR_TARGET"
-          echo "Clean build: $CR_CLEAN"
-          echo "SUSFS will be detected from the checked-out source."
           chmod +x apollo.sh
           ./apollo.sh
 
