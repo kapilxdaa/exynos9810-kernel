@@ -74,13 +74,12 @@ RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Dd][Ss]-[Aa][Cc
 [ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Vv]\([0-9][0-9.]*\).*$/v\1/p')
 [ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY="$RELEASE_VERSION"
 
-RELEASE_TAG="DS-ACK-V1.16-EXY9810"
 
 set_progress 0.10
 
 ui_print " "
 ui_print "=================================================="
-ui_print " New DS-ACK-v1.16 for Exynos 9810"
+ui_print " New DS-ACK-$RELEASE_DISPLAY for Exynos 9810"
 ui_print " By kapilxda"
 ui_print " Supported Models SM-G960F / SM-G965F / SM-N960F"
 ui_print "=================================================="
@@ -233,9 +232,9 @@ rm -rf /tmp/floyd /tmp/floydKernel
 ui_print " "
 
 if [ "$HAS_SUSFS" = "1" ]; then
-    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU-SUSFS Installed successfully"
+    ui_print "${RELEASE_VERSION}-${INSTALL_DATE}-KazeSU-SUSFS Installed successfully"
 else
-    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed successfully"
+    ui_print "${RELEASE_VERSION}-${INSTALL_DATE}-KazeSU Installed successfully"
 fi
 
 ui_print " "
