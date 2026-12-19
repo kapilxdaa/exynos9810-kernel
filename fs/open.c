@@ -392,7 +392,7 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
 	struct filename *fname = NULL;
 #endif
 	
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 	ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
 #endif
 
