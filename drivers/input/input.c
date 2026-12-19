@@ -390,16 +390,18 @@ extern __attribute__((cold)) int ksu_handle_input_handle_event(
 static void input_handle_event(struct input_dev *dev,
 			       unsigned int type, unsigned int code, int value)
 {
-	int disposition = input_get_disposition(dev, type, code, &value);
+	int disposition;
 
 #ifdef CONFIG_KSU_SUSFS
 	if (static_branch_unlikely(&ksu_is_input_hook_enabled))
 		ksu_handle_input_handle_event(&type, &code, &value);
 #endif
-	
+
 #if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 	ksu_handle_input_handle_event(&type, &code, &value);
 #endif
+
+	disposition = input_get_disposition(dev, type, code, &value);
 
 	if (disposition != INPUT_IGNORE_EVENT && type != EV_SYN)
 		add_input_randomness(type, code, value);
