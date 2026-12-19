@@ -500,7 +500,7 @@ if "void *ksu_compat_kvcalloc(" not in source:
 dispatch = root / "supercall/dispatch.c"
 source = dispatch.read_text()
 import re
-patched, replacements = re.subn(r'(?<![A-Za-z0-9_])kvcalloc\\(', 'ksu_compat_kvcalloc(', source)
+patched, replacements = re.subn(r'(?<![A-Za-z0-9_])kvcalloc\(', 'ksu_compat_kvcalloc(', source)
 if replacements:
     source = patched
     dispatch.write_text(source)
