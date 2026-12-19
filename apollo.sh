@@ -256,6 +256,30 @@ BUILD_GENERATE_CONFIG()
 		exit 1
 	fi
 
+	# Backport Linux 4.9 compatibility for KazeSU allocation helpers.
+	python3 - "$CR_DIR/KernelSU/kernel/compat/kernel_compat.h" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+anchor = '#include <linux/version.h>\n'
+compat = """#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 12, 0)
+#ifndef kvcalloc
+#define kvcalloc(n, size, flags) kcalloc((n), (size), (flags))
+#endif
+#endif
+"""
+if 'define kvcalloc(' not in source:
+    if source.count(anchor) != 1:
+        raise SystemExit("KazeSU compatibility patch: kernel_compat.h version include anchor not unique")
+    source = source.replace(anchor, anchor + compat, 1)
+    path.write_text(source)
+    print("Applied Linux 4.9 kvcalloc compatibility")
+else:
+    print("Linux 4.9 kvcalloc compatibility already present")
+PY
+
 	# Backport ratelimit state to file scope for Linux 4.9 compatibility.
 	python3 - "$CR_DIR/KernelSU/kernel/policy/su_request.c" <<'PY'
 import pathlib
@@ -341,6 +365,15 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
+	# Re-assert the required hook and SUSFS options after defconfig resolution.
+	scripts/config --file .config --enable KSU --enable KSU_MANUAL_HOOK --enable KSU_SUSFS
+	scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
+	scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
+	$compile olddefconfig
+	grep -qx 'CONFIG_KSU=y' .config
+	grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+	grep -qx 'CONFIG_KSU_SUSFS=y' .config
+	echo "Verified KazeSU manual hooks and SUSFS are enabled."
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	$compile -j$CR_JOBS
 	if [ ! -e "$CR_KERNEL" ]; then
