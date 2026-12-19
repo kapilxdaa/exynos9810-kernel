@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 #
 # Apollo Build Script V3.5
 # For Exynos9810 (International Only - Enforcing + KazeSU + SUSFS v2.3.0)
