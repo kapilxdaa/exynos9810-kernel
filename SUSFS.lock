@@ -1,0 +1,11 @@
+# SUSFS v2.3.0 source lock for Exynos9810 Linux 4.9
+# Upstream baseline is recorded for provenance; local files are an adapted integration.
+SUSFS_VERSION=v2.3.0
+UPSTREAM_REPO=https://github.com/wxx9248/susfs4ksu
+UPSTREAM_BRANCH=kernel-4.9-v2
+UPSTREAM_COMMIT=71345ded5af28f55d76ebcdc7a9df9cea56111e1
+LOCAL_INTEGRATION_BASE=e04a926cdae52affdf2c2b17fcf3de2cfd9efd5e
+LOCAL_INTEGRATION_HEAD=301adfa7d2f59ad1a47406b34df7e6faff706790
+fs/susfs.c=cde6c72de33d2092c3cd5c562e45a6e839f3cf84
+include/linux/susfs.h=c685205494136e1b2e9b12cdab3ec2d9b03bc963
+include/linux/susfs_def.h=3dade3476a3106ba87a18ae63ac9238eda30a2aa
