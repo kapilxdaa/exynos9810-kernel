@@ -119,8 +119,12 @@ jobs:
           DEVICE_INPUT: ${{ inputs.device }}
           CLEAN_INPUT: ${{ inputs.clean }}
           TZ: Asia/Kolkata
+          CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          export CR_BUILD_DATE="$(date +%d%m%Y)"
+          echo "Build date: $CR_BUILD_DATE"
+          echo "Workflow run number: $CR_BUILD_RUN_NUMBER"
 
           case "$DEVICE_INPUT" in
             "S9 (G960F)") export CR_TARGET=1 ;;
@@ -172,6 +176,13 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
+            expected_base="DS-ACK-V1.16-EXY9810-$CR_BUILD_DATE-KSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
+            if [[ "$file_name" != "$expected_name" ]]; then
+              echo "ERROR: Expected all-device ZIP $expected_name, got $file_name."
+              exit 1
+            fi
             unzip -t "$file_path"
 
             python3 - "$file_path" "$EXPECT_SUSFS" <<'PY'
@@ -230,7 +241,7 @@ jobs:
               exit 1
             fi
             cp -- "$file_path" "$RUNNER_TEMP/kernel-output/$file_name"
-            echo "ARTIFACT_NAME=${file_name%.zip}" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=$file_name" >> "$GITHUB_ENV"
           else
             mapfile -t outputs < <(find Apollo/Product -maxdepth 1 -type f -name '*.img' | sort)
             if [[ "${#outputs[@]}" -ne 1 ]]; then
@@ -245,8 +256,11 @@ jobs:
               "N9 (N960F)") expected_device="N960F" ;;
               *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
             esac
-            if [[ "$file_name" != *"$expected_device"* ]]; then
-              echo "ERROR: Expected $expected_device image, got $file_name."
+            expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-KSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
+            if [[ "$file_name" != "$expected_name" ]]; then
+              echo "ERROR: Expected device IMG $expected_name, got $file_name."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS.img" ]]; then
@@ -258,7 +272,7 @@ jobs:
               exit 1
             fi
             cp -- "$file_path" "$RUNNER_TEMP/kernel-output/$file_name"
-            echo "ARTIFACT_NAME=${file_name%.img}" >> "$GITHUB_ENV"
+            echo "ARTIFACT_NAME=$file_name" >> "$GITHUB_ENV"
           fi
 
           test -s "$RUNNER_TEMP/kernel-output/$file_name"
