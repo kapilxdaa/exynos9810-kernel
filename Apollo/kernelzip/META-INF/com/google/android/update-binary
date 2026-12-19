@@ -1,3 +1,4 @@
+
 #!/sbin/sh
 # Copyright 2020-2022 © corsicanu
 # Licensed under CC BY-NC-SA 4.0
@@ -13,6 +14,7 @@ if [ "$2" = "0" ]; then
 else
     OUTFD="/proc/self/fd/$2"
 fi
+
 ZIP=$3
 INSTALL_DATE=$(date +%d%m%y)
 
@@ -35,6 +37,7 @@ abort_install() {
 }
 
 INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
+
 LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
 RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_VERSION=//p' | head -n 1)
 KSU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
@@ -53,12 +56,14 @@ case "$RELEASE_VERSION" in
         RELEASE_DISPLAY="$RELEASE_VERSION"
         ;;
 esac
+
 RELEASE_TAG="DS-ACK-V1.16-EXY9810"
 
 set_progress 0.10
+
 ui_print " "
 ui_print "=================================================="
-ui_print " New DS-ACK-v1.16 for Exynos 9810"
+ui_print " New DS-ACK-v1.16 Kernel for Exynos 9810"
 ui_print " By kapilxda"
 ui_print " Supported Models SM-G960F / SM-G965F / SM-N960F"
 ui_print "=================================================="
@@ -107,32 +112,43 @@ case "$SUSFS_VERSION" in
 esac
 
 [ -n "$SELINUX_MODE" ] && ui_print "- SELinux         : $SELINUX_MODE"
+
 ui_print " "
 
 set_progress 0.25
+
 ui_print "- Preparing Installation..."
+
 cd /tmp || abort_install "Could not access /tmp."
+
 rm -rf /tmp/floyd /tmp/floydKernel
 mkdir -p /tmp || abort_install "Could not prepare temporary directory."
 
 ui_print "- Extracting Kernel files..."
+
 unzip -o "$ZIP" || abort_install "Could not extract installer ZIP."
+
 cd /tmp/floyd || abort_install "Kernel package folder is missing."
+
 chmod 755 /tmp/floyd/tools/* 2>/dev/null
 
 bb=/tmp/floyd/tools/busybox
+
 [ -x "$bb" ] || abort_install "BusyBox tool is missing."
 [ -x /tmp/floyd/tools/bsdiff ] || abort_install "Device patch utility is missing."
 [ -x /tmp/floyd/tools/magiskboot ] || abort_install "Boot image tool is missing."
 
 set_progress 0.45
+
 if [ "$DEVICE_VARIANT" = "G960F" ]; then
     mv G960F-kernel kernel || abort_install "Could not prepare G960F kernel."
     mv G960F-dtb extra || abort_install "Could not prepare G960F DTB."
 else
     [ -s "$DEVICE_VARIANT-kernel" ] || abort_install "Missing kernel patch for $DEVICE_VARIANT."
     [ -s "$DEVICE_VARIANT-dtb" ] || abort_install "Missing DTB patch for $DEVICE_VARIANT."
+
     ui_print "- Applying device-specific patches..."
+
     ./tools/bsdiff G960F-kernel kernel "$DEVICE_VARIANT-kernel" || abort_install "Kernel patch failed."
     ./tools/bsdiff G960F-dtb extra "$DEVICE_VARIANT-dtb" || abort_install "DTB patch failed."
 fi
@@ -141,59 +157,85 @@ fi
 [ -s /tmp/floyd/extra ] || abort_install "Prepared DTB image is missing."
 
 boot=""
+
 for p in /dev/block/by-name/boot /dev/block/by-name/BOOT; do
     if [ -e "$p" ]; then
         boot="$p"
         break
     fi
 done
+
 [ -n "$boot" ] || boot=$("$bb" find /dev/block/platform -iname boot | "$bb" head -n 1)
+
 [ -n "$boot" ] || abort_install "Could not locate the boot partition."
 
 set_progress 0.65
+
 ui_print "- Unpacking boot image..."
+
 mkdir -p /tmp/floydKernel || abort_install "Could not create working directory."
 cd /tmp/floydKernel || abort_install "Could not access working directory."
+
 cp /tmp/floyd/tools/magiskboot imgtool && chmod 755 imgtool || abort_install "Could not prepare boot image tool."
+
 dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || abort_install "Could not back up current boot image."
+
 [ -s old-boot.img ] || abort_install "Boot image backup is empty."
 
 ./imgtool unpack old-boot.img || abort_install "Boot image unpacking failed."
 
 ui_print "- Backing up original boot image..."
+
+BACKUP="/sdcard/boot-org.img"
+
 [ -d /sdcard ] && [ -w /sdcard ] || abort_install "Internal storage is not available for boot image backup."
-cp old-boot.img /sdcard/boot-org.img 2>/dev/null || abort_install "Could not save original boot image to /sdcard/boot-org.img."
-[ -s /sdcard/boot-org.img ] || abort_install "Original boot image backup is empty."
-"$bb" cmp -s old-boot.img /sdcard/boot-org.img || abort_install "Original boot image backup verification failed."
+
+cp -f old-boot.img "$BACKUP" 2>/dev/null || abort_install "Could not save original boot image to /sdcard/boot-org.img."
+
+[ -s "$BACKUP" ] || abort_install "Original boot image backup is empty."
+
+"$bb" cmp -s old-boot.img "$BACKUP" || abort_install "Original boot image backup verification failed."
+
 ui_print "- Original boot image backed up: /sdcard/boot-org.img"
 
 ui_print "- Installing kernel..."
+
 cp /tmp/floyd/kernel kernel || abort_install "Could not install kernel into boot image."
 cp /tmp/floyd/extra extra || abort_install "Could not install DTB into boot image."
 
 set_progress 0.85
+
 ui_print "- Repacking boot image..."
+
 ./imgtool repack -n old-boot.img || abort_install "Boot image repacking failed."
+
 [ -s new-boot.img ] || abort_install "Repacked boot image is missing."
 
 ui_print "- Flashing boot image..."
+
 dd if=new-boot.img of="$boot" bs=4096 || abort_install "Flashing boot image failed."
+
 sync
 
 set_progress 1.00
+
 ui_print "- Cleaning leftovers..."
+
 rm -rf /tmp/floyd /tmp/floydKernel
 
 ui_print " "
+
 if [ "$HAS_SUSFS" = "1" ]; then
     ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU-SUSFS Installed successfully"
 else
     ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed successfully"
 fi
+
 ui_print " "
 ui_print "Reboot"
 ui_print " "
 ui_print "Hope You Enjoy!"
 ui_print " "
 ui_print " "
+
 sync
