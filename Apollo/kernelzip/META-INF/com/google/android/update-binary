@@ -59,8 +59,8 @@ set_progress 0.10
 ui_print " "
 ui_print "=================================================="
 ui_print " New DS-ACK-v1.16 for Exynos 9810"
-ui_print " Supported Models: SM-G960F / SM-G965F / SM-N960F"
 ui_print " By kapilxda"
+ui_print " Supported Models SM-G960F / SM-G965F / SM-N960F"
 ui_print "=================================================="
 ui_print " "
 
@@ -191,10 +191,9 @@ else
     ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed successfully"
 fi
 ui_print " "
-ui_print "Reboot and enjoy!"
+ui_print "Reboot"
 ui_print " "
-ui_print "Thanks to @duhansysl"
+ui_print "Hope You Enjoy!"
 ui_print " "
-ui_print "Build & Installer by kapilxda"
 ui_print " "
 sync
