@@ -16,7 +16,22 @@
 
 DS-ACK is a custom kernel project based on the Samsung Exynos 9810 platform.
 
-The project focuses on maintaining the existing Exynos9810 device support while integrating **KazeSU v4.3.0** and **SUSFS v2.3.0**.
+This project is forked from the latest available source of **Duhan's Exynos9810 Kernel**, based on **DS-ACK V1.16**.
+
+The fork maintains the upstream project's foundation and device support while incorporating its own integrations, configurations, and build-related modifications, including **KazeSU v4.3.0** and **SUSFS v2.3.0**.
+
+### Upstream Project & Attribution
+
+The original kernel source and DS-ACK V1.16 development belong to their respective upstream author and contributors.
+
+- **Upstream Developer:** Duhan
+- **Upstream Project:** [Duhan Exynos9810 Kernel](https://github.com/duhansysl/exynos9810-kernel)
+- **Upstream Base:** DS-ACK V1.16
+- **This Project:** A community fork with additional integrations and modifications.
+
+This repository is independently maintained as a fork. It is not presented as the original upstream project or as an official release by the upstream developer.
+
+All original copyright notices, license files, and applicable attributions remain subject to their respective licenses.
 
 ## 📱 Supported Devices
 
@@ -50,6 +65,14 @@ The project focuses on maintaining the existing Exynos9810 device support while 
 - Device detection during ZIP installation
 - Differential patch-based kernel packaging
 
+## 📝 Changelog
+
+### Version 1.16
+
+- Updated KernelSU-Next to legacy v3.4.2 (33355) with Linux 4.9 backports and Exynos 9810 compatibility patches.
+- Reported UAPI version 5 to match the released KernelSU-Next Manager v3.4.2.
+- Reverted minimum/idle GPU frequency (and lower thermal throttling steps) from 338 MHz back to 260 MHz for SDHMS SIOP policy compliance and better idle power/thermal efficiency.
+
 ## 🔒 Pinned Sources
 
 To keep builds consistent, the following source revisions are pinned.
@@ -73,6 +96,42 @@ To keep builds consistent, the following source revisions are pinned.
 
 The expected SUSFS version and source revision are recorded in `SUSFS.lock` and checked during the build process.
 
+## 🛠️ Build Instructions
+
+Start the build using:
+
+```bash
+bash apollo.sh
+```
+
+The build script provides the available device and build configuration options.
+
+### Build Options
+
+| Option | Target | Output |
+|:---:|:---|:---|
+| 1 | Galaxy S9 (G960F) | Single-device IMG |
+| 2 | Galaxy S9+ (G965F) | Single-device IMG |
+| 3 | Galaxy Note9 (N960F) | Single-device IMG |
+| 4 | All supported devices | Universal ZIP |
+| 5 | Exit | — |
+
+## 📦 Build Output
+
+### Single-device build
+
+```text
+DS-ACK-V1.16-G965F-19122026-KazeSU-SUSFS-R10.img
+```
+
+### All-device build
+
+```text
+DS-ACK-V1.16-EXY9810-19122026-KazeSU-SUSFS-R10.zip
+```
+
+The all-device package uses the G960F base image and includes device-specific differential patches for G965F and N960F.
+
 ## 📲 Installation
 
 1. Download the ZIP package for all supported devices.
@@ -87,17 +146,17 @@ The expected SUSFS version and source revision are recorded in `SUSFS.lock` and 
 
 | Project | Repository |
 |:---|:---|
-| DS-ACK Exynos9810 Kernel | [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel/tree/DSACK-V1.16-KazeSU-SUSFS)
-| Duhan Exynos9810 Kernel | [duhansysl/exynos9810-kernel](https://github.com/duhansysl/exynos9810-kernel)
-| Apollo | [ananjaser1211/Apollo](https://github.com/ananjaser1211/Apollo)
-| KazeSU | [KazeSU/KazeSU](https://github.com/KazeSU/KazeSU)
-| SUSFS | [wxx9248/susfs4ksu](https://github.com/wxx9248/susfs4ksu)
+| Upstream Duhan Kernel | [duhansysl/exynos9810-kernel](https://github.com/duhansysl/exynos9810-kernel) |
+| Apollo | [ananjaser1211/Apollo](https://github.com/ananjaser1211/Apollo) |
+| This Fork | [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel) |
+| KazeSU | [KazeSU/KazeSU](https://github.com/KazeSU/KazeSU) |
+| SUSFS | [wxx9248/susfs4ksu](https://github.com/wxx9248/susfs4ksu) |
 
 ## 🙏 Credits
 
 Special thanks to:
 
-- **Duhan** — Exynos9810 kernel development
+- **Duhan** — Original Exynos9810 kernel and DS-ACK development
 - **ananjaser1211** — Apollo kernel project
 - **KazeSU contributors** — KazeSU development
 - **SUSFS contributors** — SUSFS development
@@ -105,7 +164,8 @@ Special thanks to:
 
 ## ⚠️ Disclaimer
 
-This kernel is provided as-is, without any warranty.
+This project is an independently maintained fork and is not an official release of the upstream project.
 
-Flashing a custom kernel involves risk. Make sure you understand the installation process and keep a backup of your original boot image.
+All original source code remains subject to its respective copyright and license terms. Modifications and additional integrations in this fork are maintained separately.
 
+This kernel is provided "as is", without warranty. The maintainers of this fork are not the original authors of upstream components. Users flash and use the kernel at their own risk.
