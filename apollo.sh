@@ -91,13 +91,38 @@ DEFAULT_TARGET=2   # star2lte (Galaxy S9+)
 DEFAULT_CLEAN=n    # dirty
 #####################################################
 
-# Require the complete SUSFS 2.3.0 port for this KazeSU build.
+# Detect SUSFS from the checked-out source. SUSFS is optional.
 DETECT_SUSFS()
 {
 	local version_file="$CR_DIR/include/linux/susfs.h"
+	local susfs_impl="$CR_DIR/fs/susfs.c"
+	local has_header="n"
+	local has_impl="n"
+
+	SUSFS_DETECTED="n"
+	SUSFS_VERSION=""
+
+	[ -s "$version_file" ] && has_header="y"
+	[ -s "$susfs_impl" ] && has_impl="y"
+
+	if [ "$has_header" = "n" ] && [ "$has_impl" = "n" ]; then
+		echo "SUSFS not found in this source branch; building KazeSU without SUSFS."
+		return 0
+	fi
+
+	if [ "$has_header" != "y" ] || [ "$has_impl" != "y" ]; then
+		echo "ERROR: Partial SUSFS source detected (susfs.h/fs/susfs.c mismatch)."
+		exit 1
+	fi
+
+	SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\\([^"]*\\)".*/\\1/p' "$version_file")
+	if [ -z "$SUSFS_VERSION" ]; then
+		echo "ERROR: SUSFS source exists but SUSFS_VERSION is missing."
+		exit 1
+	fi
+
 	local required_files=(
 		"$CR_DIR/include/linux/susfs_def.h"
-		"$CR_DIR/fs/susfs.c"
 		"$CR_DIR/fs/stat.c"
 		"$CR_DIR/fs/statfs.c"
 		"$CR_DIR/fs/compat.c"
@@ -116,21 +141,9 @@ DETECT_SUSFS()
 		"$CR_DIR/mm/memory.c"
 		"$CR_DIR/security/selinux/avc.c"
 	)
-
-	if [ ! -s "$version_file" ]; then
-		echo "ERROR: SUSFS header is missing."
-		exit 1
-	fi
-
-	SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\([^"]*\)".*/\1/p' "$version_file")
-	if [ "$SUSFS_VERSION" != "$SUSFS_REQUIRED_VERSION" ]; then
-		echo "ERROR: This branch requires SUSFS $SUSFS_REQUIRED_VERSION; found '${SUSFS_VERSION:-unknown}'."
-		exit 1
-	fi
-
 	for source_file in "${required_files[@]}"; do
 		if [ ! -s "$source_file" ]; then
-			echo "ERROR: Required SUSFS 2.3.0 source file is missing: $source_file"
+			echo "ERROR: SUSFS $SUSFS_VERSION source is incomplete: $source_file is missing."
 			exit 1
 		fi
 	done
@@ -146,24 +159,18 @@ DETECT_SUSFS()
 		"fs/namei.c:SUSFS_IS_INODE_OPEN_REDIRECT"
 		"fs/proc/cmdline.c:susfs_spoof_cmdline_or_bootconfig"
 		"fs/namespace.c:susfs_get_non_sus_mnt_id_from_mnt"
-		"fs/exec.c:ksu_handle_execveat"
-		"fs/open.c:ksu_handle_faccessat"
-		"fs/read_write.c:ksu_is_init_rc_hook_enabled"
-		"drivers/input/input.c:ksu_is_input_hook_enabled"
-		"kernel/sys.c:ksu_handle_setresuid"
-		"kernel/reboot.c:ksu_handle_sys_reboot"
 	)
 	for check in "${checks[@]}"; do
 		local source_file="${check%%:*}"
 		local marker="${check#*:}"
 		if ! grep -Fq "$marker" "$CR_DIR/$source_file"; then
-			echo "ERROR: Missing required KazeSU/SUSFS integration '$marker' in $source_file."
+			echo "ERROR: SUSFS $SUSFS_VERSION integration marker '$marker' is missing in $source_file."
 			exit 1
 		fi
 	done
 
 	SUSFS_DETECTED="y"
-	echo "Verified complete SUSFS $SUSFS_VERSION source integration."
+	echo "Detected and verified SUSFS $SUSFS_VERSION."
 }
 
 # Compiler Setup (Google Clang 20.0.0-r547379)
@@ -450,11 +457,8 @@ elif "ksu_compat_kvcalloc(" not in source:
 print("Applied Linux 4.9 boottime and kvcalloc compatibility")
 PY
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-	if [ "$SUSFS_DETECTED" != "y" ]; then
-		echo "ERROR: KazeSU builds on this branch require SUSFS $SUSFS_REQUIRED_VERSION."
-		exit 1
-	fi
-	cat >> "$CR_DEFCONFIG/tmp_defconfig" <<'EOF'
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		cat >> "$CR_DEFCONFIG/tmp_defconfig" <<'EOF'
 CONFIG_KSU_SUSFS=y
 CONFIG_KSU_SUSFS_SUS_PATH=y
 CONFIG_KSU_SUSFS_SUS_MOUNT=y
@@ -467,11 +471,21 @@ CONFIG_KSU_SUSFS_OPEN_REDIRECT=y
 CONFIG_KSU_SUSFS_SUS_MAP=y
 # CONFIG_KSU_MANUAL_HOOK is not set
 EOF
+		echo " Enabling KazeSU SUSFS backend ($SUSFS_VERSION)"
+	else
+		cat >> "$CR_DEFCONFIG/tmp_defconfig" <<'EOF'
+CONFIG_KSU_MANUAL_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK=y
+CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
+# CONFIG_KSU_SUSFS is not set
+EOF
+		echo " Enabling KazeSU manual hooks (SUSFS not present)"
+	fi
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
 	zver=$zver-KazeSU
 
 	if [ "$SUSFS_DETECTED" = "y" ]; then
-		echo " Building SUSFS (${SUSFS_VERSION:-auto})"
 		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
 		zver=$zver-SUSFS
 	fi
@@ -523,19 +537,41 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
-	# This branch only supports the pinned KazeSU SUSFS backend.
-	scripts/config --file .config --enable KSU --enable KSU_SUSFS --disable KSU_MANUAL_HOOK
-	for feature in SUS_PATH SUS_MOUNT SUS_KSTAT SPOOF_UNAME ENABLE_LOG HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_MAP; do
-		scripts/config --file .config --enable "KSU_SUSFS_$feature"
-	done
+	# Enforce SELinux while retaining runtime setenforce support for root managers.
+	scripts/config --file .config --enable SECURITY_SELINUX --enable SECURITY_SELINUX_DEVELOP --disable SECURITY_SELINUX_BOOTPARAM --disable SECURITY_SELINUX_DISABLE
+	scripts/config --file .config --enable KSU
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		scripts/config --file .config --enable KSU_SUSFS --disable KSU_MANUAL_HOOK
+		for feature in SUS_PATH SUS_MOUNT SUS_KSTAT SPOOF_UNAME ENABLE_LOG HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_MAP; do
+			scripts/config --file .config --enable "KSU_SUSFS_$feature"
+		done
+	else
+		scripts/config --disable KSU_SUSFS --enable KSU_MANUAL_HOOK
+		for feature in AUTO_SETUID_HOOK AUTO_INITRC_HOOK AUTO_INPUT_HOOK; do
+			scripts/config --file .config --enable "KSU_MANUAL_HOOK_$feature"
+		done
+	fi
 	$compile olddefconfig
 	grep -qx 'CONFIG_KSU=y' .config
-	grep -qx 'CONFIG_KSU_SUSFS=y' .config
-	! grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
-	for feature in SUS_PATH SUS_MOUNT SUS_KSTAT SPOOF_UNAME ENABLE_LOG HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_MAP; do
-		grep -qx "CONFIG_KSU_SUSFS_$feature=y" .config
-	done
-	echo "Verified KazeSU SUSFS v2.3.0 backend and all supported feature configs."
+	grep -qx 'CONFIG_SECURITY_SELINUX=y' .config
+	grep -qx 'CONFIG_SECURITY_SELINUX_DEVELOP=y' .config
+	! grep -qx 'CONFIG_SECURITY_SELINUX_BOOTPARAM=y' .config
+	! grep -qx 'CONFIG_SECURITY_SELINUX_DISABLE=y' .config
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		grep -qx 'CONFIG_KSU_SUSFS=y' .config
+		! grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+		for feature in SUS_PATH SUS_MOUNT SUS_KSTAT SPOOF_UNAME ENABLE_LOG HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_MAP; do
+			grep -qx "CONFIG_KSU_SUSFS_$feature=y" .config
+		done
+		echo "Verified KazeSU SUSFS $SUSFS_VERSION backend and SELinux runtime toggle support."
+	else
+		grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+		! grep -qx 'CONFIG_KSU_SUSFS=y' .config
+		for feature in AUTO_SETUID_HOOK AUTO_INITRC_HOOK AUTO_INPUT_HOOK; do
+			grep -qx "CONFIG_KSU_MANUAL_HOOK_$feature=y" .config
+		done
+		echo "Verified KazeSU manual hooks (no SUSFS) and SELinux runtime toggle support."
+	fi
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	$compile -j$CR_JOBS
 	if [ ! -e "$CR_KERNEL" ]; then
