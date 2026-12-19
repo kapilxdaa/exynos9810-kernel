@@ -231,10 +231,10 @@ jobs:
                   raise SystemExit("All-device flashable ZIP structure validation failed.")
 
               installer = package.read("META-INF/com/google/android/update-binary").decode("utf-8", "replace")
-              for model in ("G960[F]", "G965[F]", "N960[F]"):
+              for model in ("G960F", "G965F", "N960F"):
                   if model not in installer:
                       raise SystemExit(f"Installer is missing international device selector {model}.")
-              for model in ("G960[N]", "G965[N]", "N960[N]"):
+              for model in ("G960N", "G965N", "N960N"):
                   if model in installer:
                       raise SystemExit(f"Installer unexpectedly includes non-international selector {model}.")
 
