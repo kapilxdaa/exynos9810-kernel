@@ -9,6 +9,10 @@
 #include <linux/susfs_def.h>
 #include <linux/statfs.h>
 
+struct inode;
+struct kstat;
+struct vfsmount;
+
 #define SUSFS_VERSION "v2.2.0"
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5,0,0)
 #define SUSFS_VARIANT "NON-GKI"
