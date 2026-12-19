@@ -55,10 +55,9 @@ CR_DATE=$(date +%d.%m.%Y)
 # General init
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
-# KernelSU-Next: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
+# KernelSU: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
 CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
 CR_KSU_TAG=v3.4.2
-CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
 export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
 export KSU_VERSION_OVERRIDE=33355
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
@@ -197,9 +196,9 @@ BUILD_IMAGE_NAME()
 # Build options
 BUILD_OPTIONS()
 {
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
+	if [ -d "KernelSU/.git" ] || [ -f "KernelSU/.git" ]; then
+		KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null)
+		KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null)
 		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
 		if [ -n "$KSU_GIT_COUNT" ]; then
 			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
@@ -251,15 +250,15 @@ BUILD_GENERATE_CONFIG()
 	echo " Building SELinux Enforcing Kernel"
 
 	echo " Building KernelSU"
-	if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
-		echo " KernelSU-Next must be at $CR_KSU_PIN (git submodule update --init)"
+	if [ "$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
+		echo " KernelSU must be at $CR_KSU_PIN (git submodule update --init)"
 		exit 1
 	fi
-	if git -C "$CR_DIR/KernelSU-Next" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
-		echo " KernelSU-Next 4.9 patch already applied"
+	if git -C "$CR_DIR/KernelSU" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
+		echo " KernelSU 4.9 patch already applied"
 	else
-		git -C "$CR_DIR/KernelSU-Next" apply --check "$CR_KSU_PATCH" || exit 1
-		git -C "$CR_DIR/KernelSU-Next" apply "$CR_KSU_PATCH" || exit 1
+		git -C "$CR_DIR/KernelSU" apply --check "$CR_KSU_PATCH" || exit 1
+		git -C "$CR_DIR/KernelSU" apply "$CR_KSU_PATCH" || exit 1
 	fi
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
@@ -281,9 +280,9 @@ BUILD_GENERATE_CONFIG()
 # Kernel information Function
 BUILD_OUT()
 {
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
+	if [ -d "KernelSU/.git" ] || [ -f "KernelSU/.git" ]; then
+		KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null)
+		KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null)
 		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
 		if [ -n "$KSU_GIT_COUNT" ]; then
 			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
