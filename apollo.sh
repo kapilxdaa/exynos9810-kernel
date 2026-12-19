@@ -53,8 +53,7 @@ CR_PLATFORM=13.0.0
 CR_DATE=$(date +%d.%m.%Y)
 
 # General init
-export KSU_MANUAL_HOOK=y
-export CONFIG_KSU_MANUAL_HOOK=y
+# Select exactly one KazeSU hook backend after SUSFS detection.
 # KazeSU revision is pinned by the KernelSU git submodule entry.
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
@@ -368,13 +367,16 @@ elif "ksu_compat_kvcalloc(" not in source:
 print("Applied Linux 4.9 boottime and kvcalloc compatibility")
 PY
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+	else
+		echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+	fi
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
 	zver=$zver-KazeSU
 
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		echo " Building SUSFS (${SUSFS_VERSION:-auto})"
-		echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
 		zver=$zver-SUSFS
 	fi
@@ -425,15 +427,26 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
-	# Re-assert the required hook and SUSFS options after defconfig resolution.
-	scripts/config --file .config --enable KSU --enable KSU_MANUAL_HOOK --enable KSU_SUSFS
-	scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
-	scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
+	# Re-assert exactly one KazeSU hook backend after defconfig resolution.
+	scripts/config --file .config --enable KSU
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		scripts/config --file .config --disable KSU_MANUAL_HOOK --enable KSU_SUSFS
+	else
+		scripts/config --file .config --disable KSU_SUSFS --enable KSU_MANUAL_HOOK
+		scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INITRC_HOOK
+		scripts/config --file .config --enable KSU_MANUAL_HOOK_AUTO_INPUT_HOOK
+	fi
 	$compile olddefconfig
 	grep -qx 'CONFIG_KSU=y' .config
-	grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
-	grep -qx 'CONFIG_KSU_SUSFS=y' .config
-	echo "Verified KazeSU manual hooks and SUSFS are enabled."
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		grep -qx 'CONFIG_KSU_SUSFS=y' .config
+		! grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+		echo "Verified KazeSU SUSFS hook backend is selected exclusively."
+	else
+		grep -qx 'CONFIG_KSU_MANUAL_HOOK=y' .config
+		! grep -qx 'CONFIG_KSU_SUSFS=y' .config
+		echo "Verified KazeSU manual hook backend is selected exclusively."
+	fi
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	$compile -j$CR_JOBS
 	if [ ! -e "$CR_KERNEL" ]; then
