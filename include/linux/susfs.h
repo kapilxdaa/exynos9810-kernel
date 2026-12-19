@@ -104,6 +104,21 @@ struct st_susfs_sus_kstat_hlist {
 };
 #endif
 
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
+void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat,
+		u32 result_mask);
+void susfs_sus_kstat_spoof_show_map_vma(struct inode *inode, dev_t *out_dev,
+		unsigned long *out_ino);
+int susfs_sus_kstat_spoof_vfs_statfs(struct inode *inode, struct kstatfs *buf,
+		bool *is_fuse);
+void susfs_sus_kstat_spoof_inotify_fdinfo(unsigned long *out_target_ino,
+		dev_t *out_target_dev);
+void susfs_sus_kstat_spoof_proc_fd_seq_show(int *out_target_mnt_id,
+		unsigned long *out_target_ino, dev_t target_dev);
+int susfs_statfs_by_vfsmount(struct vfsmount *mnt, struct kstatfs *buf);
+#endif
+
 /* spoof_uname */
 #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
 struct st_susfs_uname {
