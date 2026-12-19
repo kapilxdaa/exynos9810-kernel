@@ -307,6 +307,66 @@ elif 'su_req_ratelimit' in source and 'pr_warn_ratelimited(' not in source:
 else:
     raise SystemExit("KazeSU compatibility patch: source did not match expected upstream layout")
 PY
+	# Backport Linux 4.9 boottime and vmalloc-capable kvcalloc compatibility.
+	python3 - "$CR_DIR/KernelSU/kernel" <<'PY'
+import pathlib
+import sys
+
+root = pathlib.Path(sys.argv[1])
+
+for rel in ("policy/su_request.c", "feature/veil.c"):
+    path = root / rel
+    source = path.read_text()
+    source = source.replace("ktime_get_boottime_ns()", "ktime_to_ns(ktime_get_boottime())")
+    if "ktime_to_ns(ktime_get_boottime())" not in source:
+        raise SystemExit(f"KazeSU compatibility patch: boottime call not found in {rel}")
+    if "#include <linux/timekeeping.h>" not in source:
+        if "#include <linux/ktime.h>\n" in source:
+            anchor = "#include <linux/ktime.h>\n"
+        else:
+            anchor = "#include <linux/string.h>\n"
+        if source.count(anchor) != 1:
+            raise SystemExit(f"KazeSU compatibility patch: include anchor not unique in {rel}")
+        source = source.replace(anchor, anchor + "#include <linux/timekeeping.h>\n", 1)
+    path.write_text(source)
+
+header = root / "compat/kernel_compat.h"
+source = header.read_text()
+decl = "void *ksu_compat_kvcalloc(size_t n, size_t size, gfp_t flags);"
+if decl not in source:
+    anchor = "#include <linux/version.h>\n"
+    if source.count(anchor) != 1:
+        raise SystemExit("KazeSU compatibility patch: kernel_compat.h include anchor not unique")
+    source = source.replace(anchor, anchor + "#include <linux/slab.h>\n" + decl + "\n", 1)
+    header.write_text(source)
+
+compat = root / "compat/kernel_compat.c"
+source = compat.read_text()
+func = """void *ksu_compat_kvcalloc(size_t n, size_t size, gfp_t flags)
+{
+    if (size && n > (size_t)-1 / size)
+        return NULL;
+    return __kvmalloc(n * size, flags | __GFP_ZERO);
+}
+
+"""
+if "void *ksu_compat_kvcalloc(" not in source:
+    anchor = "#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)\n"
+    if source.count(anchor) != 1:
+        raise SystemExit("KazeSU compatibility patch: __kvmalloc insertion anchor not unique")
+    source = source.replace(anchor, func + anchor, 1)
+    compat.write_text(source)
+
+dispatch = root / "supercall/dispatch.c"
+source = dispatch.read_text()
+if "kvcalloc(" in source:
+    source = source.replace("kvcalloc(", "ksu_compat_kvcalloc(")
+    dispatch.write_text(source)
+elif "ksu_compat_kvcalloc(" not in source:
+    raise SystemExit("KazeSU compatibility patch: dispatch allocation calls not found")
+
+print("Applied Linux 4.9 boottime and kvcalloc compatibility")
+PY
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
