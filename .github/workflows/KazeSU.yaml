@@ -5,7 +5,7 @@ on:
     branches:
       - new1-kazesu
     paths:
-      - '.github/workflows/swap-to-kazesu.yml'
+      - '.github/workflows/KazeSU.yaml'
   workflow_dispatch:
 
 permissions:
