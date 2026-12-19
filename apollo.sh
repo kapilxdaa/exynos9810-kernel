@@ -632,7 +632,7 @@ PACK_BOOT_IMG()
 	fi
 	echo -n "SEANDROIDENFORCE" >> "$CR_AIK/image-new.img"
 	mkdir -p "$CR_PRODUCT" "$CR_OUT"
-	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
+	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_ARTIFACT_NAME.img"
 	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_ARTIFACT_NAME.img"
 	sizkT=$(du -k "$CR_OUT/$CR_ARTIFACT_NAME.img" | cut -f1)
 	echo " "
