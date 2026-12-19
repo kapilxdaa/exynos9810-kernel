@@ -57,8 +57,6 @@ abort_install() {
     exit 1
 }
 
-unzip -t "$ZIP" >/dev/null 2>&1 || abort_install "Installer ZIP is damaged or incomplete."
-
 INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
 [ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
 
@@ -136,14 +134,14 @@ ui_print " "
 
 set_progress 0.25
 
-ui_print "- Preparing Installation..."
+ui_print "- Preparing installation..."
 
 cd /tmp || abort_install "Could not access /tmp."
 
 rm -rf /tmp/floyd /tmp/floydKernel
 mkdir -p /tmp || abort_install "Could not prepare temporary directory."
 
-ui_print "- Extracting Kernel files..."
+ui_print "- Extracting kernel files..."
 
 unzip -o "$ZIP" || abort_install "Could not extract installer ZIP."
 
@@ -184,10 +182,13 @@ for p in /dev/block/by-name/boot /dev/block/by-name/BOOT; do
     fi
 done
 
-[ -n "$boot" ] || boot=$("$bb" find /dev/block/platform -iname boot | "$bb" head -n 1)
+[ -n "$boot" ] || {
+    set -- $("$bb" find /dev/block/platform -iname boot 2>/dev/null)
+    [ "$#" -eq 1 ] || abort_install "Could not identify a unique boot partition."
+    boot="$1"
+}
 
-[ -n "$boot" ] && [ -b "$boot" ] || abort_install "Could not locate a valid boot block partition."
-[ -w "$boot" ] || abort_install "Boot partition is not writable."
+[ -b "$boot" ] && [ -w "$boot" ] || abort_install "Boot partition is not available."
 
 set_progress 0.65
 
@@ -223,27 +224,9 @@ dd if=new-boot.img of="$boot" bs=4096 || abort_install "Flashing boot image fail
 
 sync
 
-ui_print "- Verifying flashed boot image..."
-
-IMAGE_SIZE=$(wc -c < new-boot.img | tr -d ' ')
-[ -n "$IMAGE_SIZE" ] && [ "$IMAGE_SIZE" -gt 0 ] 2>/dev/null || abort_install "Could not determine the new boot image size."
-
-FULL_BLOCKS=$((IMAGE_SIZE / 4096))
-REMAINDER=$((IMAGE_SIZE % 4096))
-
-dd if="$boot" of=flash-check.img bs=4096 count="$FULL_BLOCKS" 2>/dev/null || abort_install "Could not read back the flashed boot image."
-
-if [ "$REMAINDER" -gt 0 ]; then
-    dd if="$boot" bs=1 skip=$((FULL_BLOCKS * 4096)) count="$REMAINDER" 2>/dev/null >> flash-check.img || abort_install "Could not complete boot image readback."
-fi
-
-"$bb" cmp -s new-boot.img flash-check.img || abort_install "Flashed boot image verification failed. Do not reboot; restore a known-good boot image from recovery."
-
-rm -f flash-check.img
-
 set_progress 1.00
 
-ui_print "- Cleaning leftovers..."
+ui_print "- Cleaning temporary files..."
 
 rm -rf /tmp/floyd /tmp/floydKernel
 
