@@ -47,19 +47,18 @@ SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head 
 
 case "$RELEASE_VERSION" in
     DS-ACK*|ds-ack*)
-        RELEASE_DISPLAY="$RELEASE_VERSION"
-        RELEASE_TAG=$(printf '%s' "$RELEASE_VERSION" | sed 's/ /-/g')
+        RELEASE_DISPLAY=$(printf '%s' "$RELEASE_VERSION" | sed 's/^[Dd][Ss]-[Aa][Cc][Kk]-*//')
         ;;
     *)
-        RELEASE_DISPLAY="DS-ACK $RELEASE_VERSION"
-        RELEASE_TAG="DS-ACK-$RELEASE_VERSION"
+        RELEASE_DISPLAY="$RELEASE_VERSION"
         ;;
 esac
+RELEASE_TAG="DS-ACK-V1.16-EXY9810"
 
 set_progress 0.10
 ui_print " "
 ui_print "=================================================="
-ui_print " $RELEASE_DISPLAY Kernel Installer For Exynos 9810"
+ui_print " New DS-ACK-v1.16 for Exynos 9810"
 ui_print " Supported Models: SM-G960F / SM-G965F / SM-N960F"
 ui_print " By kapilxda"
 ui_print "=================================================="
@@ -187,14 +186,14 @@ rm -rf /tmp/floyd /tmp/floydKernel
 
 ui_print " "
 if [ "$HAS_SUSFS" = "1" ]; then
-    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU-SUSFS Installed"
+    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU-SUSFS Installed successfully"
 else
-    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed"
+    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed successfully"
 fi
 ui_print " "
 ui_print "Reboot and enjoy!"
 ui_print " "
-ui_print "Thanks to @duhansysl @Redminote11te"
+ui_print "Thanks to @duhansysl"
 ui_print " "
 ui_print "Build & Installer by kapilxda"
 ui_print " "
