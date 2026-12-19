@@ -162,7 +162,7 @@ int vfs_statx_fd(unsigned int fd, struct kstat *stat,
 }
 EXPORT_SYMBOL(vfs_statx_fd);
 
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
 extern void ksu_handle_newfstat_ret(unsigned int *fd,
 				struct stat __user **statbuf_ptr);
@@ -194,7 +194,7 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
 	int error = -EINVAL;
 	unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;
 
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 	ksu_handle_stat(&dfd, &filename, &flags);
 #endif
 
@@ -404,7 +404,7 @@ SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
 	if (!error)
 		error = cp_new_stat(&stat, statbuf);
 
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 	if (!error)
 		ksu_handle_newfstat_ret(&fd, &statbuf);
 #endif
@@ -526,7 +526,7 @@ SYSCALL_DEFINE2(fstat64, unsigned long, fd, struct stat64 __user *, statbuf)
 	if (!error)
 		error = cp_new_stat64(&stat, statbuf);
 
-#if defined(CONFIG_KSU) && !defined(CONFIG_KPROBES)
+#if defined(CONFIG_KSU) && defined(CONFIG_KSU_MANUAL_HOOK) && !defined(CONFIG_KPROBES)
 	if (!error)
 		ksu_handle_fstat64_ret(&fd, &statbuf);
 #endif
