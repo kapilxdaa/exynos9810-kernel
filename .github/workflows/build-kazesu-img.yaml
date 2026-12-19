@@ -1,0 +1,117 @@
+name: Build KazeSU-SUSFS Kernel (IMG)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: 'Kernel source branch'
+        required: true
+        default: 'new1-kazesu'
+        type: string
+      device_target:
+        description: 'Apollo device number (e.g. 1=G960F, 2=G965F, 3=N960F, 4=N770F)'
+        required: true
+        default: '4'
+        type: string
+      selinux_mode:
+        description: 'SELinux choice in Apollo menu (1=Enforcing, 2=Permissive)'
+        required: true
+        default: '1'
+        type: choice
+        options:
+          - '1'
+          - '2'
+      clean_build:
+        description: 'Clean build? (y/n)'
+        required: true
+        default: 'y'
+        type: choice
+        options:
+          - 'y'
+          - 'n'
+
+permissions:
+  contents: read
+
+jobs:
+  build-img:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout KazeSU kernel source with submodules
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.source_branch }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Verify KazeSU and SUSFS files
+        run: |
+          test -f KernelSU/kernel/Kconfig || { echo "ERROR: KernelSU (KazeSU) submodule missing"; exit 1; }
+          test -e drivers/kernelsu || { echo "ERROR: drivers/kernelsu symlink missing"; exit 1; }
+          test -f fs/susfs.c || { echo "ERROR: fs/susfs.c missing"; exit 1; }
+          test -f include/linux/susfs.h || { echo "ERROR: include/linux/susfs.h missing"; exit 1; }
+          echo "KazeSU + SUSFS v2.2.0 verified."
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache cpio curl flex git \
+            libncurses5-dev libssl-dev lz4 python3 unzip xz-utils zip zstd
+
+      - name: Cache Google Clang 20 toolchain
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/clang-r547379
+          key: google-clang-20-r547379-v1
+
+      - name: Download Google Clang 20 (r547379)
+        if: steps.cache-clang.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/toolchains/clang-r547379
+          curl -LSs "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" \
+            -o /tmp/clang-r547379.tar.gz
+          tar -xzf /tmp/clang-r547379.tar.gz -C ~/toolchains/clang-r547379
+          rm -f /tmp/clang-r547379.tar.gz
+
+      - name: Link toolchain and prepare environment
+        run: |
+          mkdir -p toolchain
+          ln -sfn "$HOME/toolchains/clang-r547379" toolchain/clang
+          echo "$HOME/toolchains/clang-r547379/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/toolchains/clang-r547379/bin:$PATH"
+          clang --version
+
+      - name: Build kernel via apollo.sh
+        env:
+          TZ: Asia/Kolkata
+          TARGET: ${{ github.event.inputs.device_target }}
+          SELINUX_TARGET: ${{ github.event.inputs.selinux_mode }}
+          CLEAN_TARGET: ${{ github.event.inputs.clean_build }}
+        run: |
+          chmod +x ./apollo.sh
+          printf '%s\n' "$TARGET" "$SELINUX_TARGET" "$CLEAN_TARGET" | bash ./apollo.sh
+
+      - name: Collect IMG files only
+        run: |
+          mkdir -p img-artifacts
+          mapfile -t IMG_FILES < <(find . -maxdepth 4 -path './.git' -prune -o -path './img-artifacts' -prune -o -type f -name '*.img' -print)
+          if [ "${#IMG_FILES[@]}" -eq 0 ]; then
+            echo "ERROR: Koi bhi .img file nahi mili!"
+            find . -maxdepth 3 -not -path './.git*'
+            exit 1
+          fi
+          for f in "${IMG_FILES[@]}"; do
+            echo "Found IMG: $f"
+            cp -v "$f" img-artifacts/
+          done
+          ls -lh img-artifacts/
+
+      - name: Upload IMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KazeSU-SUSFS-IMG-run-${{ github.run_number }}
+          path: img-artifacts/*.img
+          if-no-files-found: error
+          retention-days: 14
