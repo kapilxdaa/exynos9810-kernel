@@ -20,7 +20,7 @@
 # Main Dir
 CR_DIR=$(pwd)
 # Compiler Dir
-CR_TC=../compiler
+CR_TC=${CR_TC:-../compiler}
 # Target ARCH
 CR_ARCH=arm64
 # Define proper arch and dir for dts files
@@ -55,11 +55,7 @@ CR_DATE=$(date +%d.%m.%Y)
 # General init
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
-# KernelSU: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
-CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
-CR_KSU_TAG=v3.4.2
-export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
-export KSU_VERSION_OVERRIDE=33355
+# KazeSU revision is pinned by the KernelSU git submodule entry.
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
 export ARCH=$CR_ARCH
@@ -196,14 +192,10 @@ BUILD_IMAGE_NAME()
 # Build options
 BUILD_OPTIONS()
 {
-	if [ -d "KernelSU/.git" ] || [ -f "KernelSU/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
+	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
+	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo legacy)
+	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
+	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
@@ -216,7 +208,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
+	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -249,21 +241,24 @@ BUILD_GENERATE_CONFIG()
 
 	echo " Building SELinux Enforcing Kernel"
 
-	echo " Building KernelSU"
-	if [ "$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
-		echo " KernelSU must be at $CR_KSU_PIN (git submodule update --init)"
+	echo " Verifying KazeSU legacy integration"
+	if [ ! -f "$CR_DIR/KernelSU/kernel/Kbuild" ] || [ ! -f "$CR_DIR/KernelSU/kernel/Kconfig" ]; then
+		echo " KazeSU submodule is missing or incomplete. Initialize the KernelSU submodule."
 		exit 1
 	fi
-	if git -C "$CR_DIR/KernelSU" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
-		echo " KernelSU 4.9 patch already applied"
-	else
-		git -C "$CR_DIR/KernelSU" apply --check "$CR_KSU_PATCH" || exit 1
-		git -C "$CR_DIR/KernelSU" apply "$CR_KSU_PATCH" || exit 1
+	if [ ! -L "$CR_DIR/drivers/kernelsu" ] || [ "$(readlink "$CR_DIR/drivers/kernelsu")" != "../KernelSU/kernel" ]; then
+		echo " drivers/kernelsu must link to ../KernelSU/kernel"
+		exit 1
+	fi
+	if ! grep -q 'obj-$(CONFIG_KSU) += kernelsu/' "$CR_DIR/drivers/Makefile" ||
+	   ! grep -q 'source "drivers/kernelsu/Kconfig"' "$CR_DIR/drivers/Kconfig"; then
+		echo " KazeSU driver Makefile/Kconfig integration is incomplete"
+		exit 1
 	fi
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
-	zver=$zver-KernelSU
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
+	zver=$zver-KazeSU
 
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		echo " Building SUSFS (${SUSFS_VERSION:-auto})"
@@ -280,14 +275,10 @@ BUILD_GENERATE_CONFIG()
 # Kernel information Function
 BUILD_OUT()
 {
-	if [ -d "KernelSU/.git" ] || [ -f "KernelSU/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
+	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
+	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo legacy)
+	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
+	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
@@ -300,7 +291,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
+	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -424,7 +415,7 @@ BUILD()
 BUILD_ALL()
 {
 	echo "----------------------------------------------"
-	echo " Compiling ALL International targets (Enforcing + KernelSU)"
+	echo " Compiling ALL International targets (Enforcing + KazeSU)"
 	CR_MKZIP="y"
 
 	CR_TARGET=1
@@ -456,7 +447,7 @@ BUILD_DEBUG()
 	echo " DEBUG : Variant  : $CR_VARIANT_G965F"
 	echo " DEBUG : Compiler : Google Clang 20.0.0-r547379"
 	echo " DEBUG : SELinux  : Enforcing"
-	echo " DEBUG : KernelSU : Enabled"
+	echo " DEBUG : KazeSU  : Enabled"
 	echo " DEBUG : Clean    : $CR_CLEAN"
 	echo "----------------------------------------------"
 	BUILD
@@ -546,7 +537,7 @@ PACK_KERNEL_ZIP()
 [ -t 1 ] && clear
 echo "----------------------------------------------"
 echo "$CR_NAME $CR_VERSION Build Script by @kapilxda"
-echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: Enforcing | Root: KernelSU"
+echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: Enforcing | Root: KazeSU"
 
 if [ "$1" = "-d" ]; then
 	BUILD_DEBUG
