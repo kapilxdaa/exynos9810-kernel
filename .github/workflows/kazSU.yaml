@@ -1,4 +1,4 @@
-name: Swap KernelSU-Next to KazeSU + SUSFS
+name: KazeSU + SUSFS
 
 on:
   push:
