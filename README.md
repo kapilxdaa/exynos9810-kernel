@@ -1,3 +1,4 @@
+
 <div align="center">
 
 # DS-ACK Exynos9810 Kernel
@@ -49,6 +50,9 @@ All original copyright notices, license files, and applicable attributions remai
 | Kernel Release | DS-ACK V1.16 |
 | Architecture | ARM64 |
 | Root Solution | [KazeSU](https://github.com/KazeSU/KazeSU) |
+| KazeSU Version | v4.3.0 |
+| KazeSU Manager | [KazeSU Manager v1.0.1](https://github.com/KazeSU/KazeSU/releases/tag/v1.0.1) |
+| Manager Compatibility | Multi-Manager Support |
 | SUSFS | [v2.3.0](https://github.com/wxx9248/susfs4ksu) |
 | Compiler | Google Clang 20.0.0 (R547379) |
 | SELinux | Enforcing |
@@ -56,7 +60,9 @@ All original copyright notices, license files, and applicable attributions remai
 
 ## ✨ Features
 
-- KazeSU integration
+- KazeSU v4.3.0 integration
+- KazeSU Manager integration
+- Multi-manager support
 - SUSFS v2.3.0 integration
 - SELinux Enforcing support
 - Exynos9810 device support
@@ -75,11 +81,11 @@ All original copyright notices, license files, and applicable attributions remai
 
 ## 📲 Installation
 
-1. Download the ZIP package for all supported devices.
+1. Download the ZIP package for your supported device.
 2. Boot into a compatible custom recovery.
 3. Flash the kernel ZIP.
 4. Reboot your device.
-5. Verify the installed kernel and root manager.
+5. Install a compatible root manager and verify root access.
 
 **Important:** Always keep a backup of your current boot image before flashing. Flash only on supported Exynos9810 devices.
 
@@ -91,6 +97,7 @@ All original copyright notices, license files, and applicable attributions remai
 | Apollo | [ananjaser1211/Apollo](https://github.com/ananjaser1211/Apollo) |
 | This Fork | [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel) |
 | KazeSU | [KazeSU/KazeSU](https://github.com/KazeSU/KazeSU) |
+| KazeSU Manager | [KazeSU Releases](https://github.com/KazeSU/KazeSU/releases/tag/v1.0.1) |
 | SUSFS | [wxx9248/susfs4ksu](https://github.com/wxx9248/susfs4ksu) |
 
 ## 🙏 Credits
