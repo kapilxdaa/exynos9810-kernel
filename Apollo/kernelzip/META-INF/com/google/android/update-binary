@@ -198,25 +198,11 @@ cd /tmp/floydKernel || abort_install "Could not access working directory."
 
 cp /tmp/floyd/tools/magiskboot imgtool && chmod 755 imgtool || abort_install "Could not prepare boot image tool."
 
-dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || abort_install "Could not back up current boot image."
+dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || abort_install "Could not read current boot image."
 
-[ -s old-boot.img ] || abort_install "Boot image backup is empty."
+[ -s old-boot.img ] || abort_install "Current boot image is empty."
 
 ./imgtool unpack old-boot.img || abort_install "Boot image unpacking failed."
-
-ui_print "- Backing up original boot image..."
-
-BACKUP="/sdcard/boot-org.img"
-
-[ -d /sdcard ] && [ -w /sdcard ] || abort_install "Internal storage is not available for boot image backup."
-
-cp -f old-boot.img "$BACKUP" 2>/dev/null || abort_install "Could not save original boot image to /sdcard/boot-org.img."
-
-[ -s "$BACKUP" ] || abort_install "Original boot image backup is empty."
-
-"$bb" cmp -s old-boot.img "$BACKUP" || abort_install "Original boot image backup verification failed."
-
-ui_print "- Original boot image backed up: /sdcard/boot-org.img"
 
 ui_print "- Installing kernel..."
 
@@ -251,7 +237,7 @@ if [ "$REMAINDER" -gt 0 ]; then
     dd if="$boot" bs=1 skip=$((FULL_BLOCKS * 4096)) count="$REMAINDER" 2>/dev/null >> flash-check.img || abort_install "Could not complete boot image readback."
 fi
 
-"$bb" cmp -s new-boot.img flash-check.img || abort_install "Flashed boot image verification failed. Restore /sdcard/boot-org.img from recovery before rebooting."
+"$bb" cmp -s new-boot.img flash-check.img || abort_install "Flashed boot image verification failed. Do not reboot; restore a known-good boot image from recovery."
 
 rm -f flash-check.img
 
