@@ -181,7 +181,7 @@ DETECT_SUSFS()
 # Compiler Setup (Google Clang 20.0.0-r547379)
 BUILD_COMPILER()
 {
-	CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
+	CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz
 	CR_CLANG=$CR_TC/clang-20.0.0-r547379
 
 	if [ ! -d "$CR_CLANG/bin" ] || [ ! -d "$CR_CLANG/lib" ]; then
