@@ -255,6 +255,34 @@ BUILD_GENERATE_CONFIG()
 		echo " KazeSU driver Makefile/Kconfig integration is incomplete"
 		exit 1
 	fi
+
+	# Backport ratelimit state to file scope for Linux 4.9 compatibility.
+	python3 - "$CR_DIR/KernelSU/kernel/policy/su_request.c" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+source = path.read_text()
+old_call = '        pr_warn_ratelimited("su_request: queue full, deny uid=%u\\n", uid);'
+new_call = '        if (__ratelimit(&su_req_ratelimit))\n            pr_warn("su_request: queue full, deny uid=%u\\n", uid);'
+
+if old_call in source:
+    include = '#include <linux/pid.h>\n'
+    if source.count(include) != 1:
+        raise SystemExit("KazeSU compatibility patch: expected pid.h include exactly once")
+    source = source.replace(include, include + '#include <linux/ratelimit.h>\n', 1)
+    anchor = '#define SU_REQUEST_TIMEOUT_MAX_SECS 120ULL\n'
+    if source.count(anchor) != 1:
+        raise SystemExit("KazeSU compatibility patch: timeout define anchor not found uniquely")
+    source = source.replace(anchor, anchor + '\nstatic DEFINE_RATELIMIT_STATE(su_req_ratelimit,\n                              DEFAULT_RATELIMIT_INTERVAL,\n                              DEFAULT_RATELIMIT_BURST);\n', 1)
+    source = source.replace(old_call, new_call, 1)
+    path.write_text(source)
+    print("Applied Linux 4.9 ratelimit compatibility fix to KazeSU su_request.c")
+elif 'su_req_ratelimit' in source and 'pr_warn_ratelimited(' not in source:
+    print("Linux 4.9 ratelimit compatibility fix already present")
+else:
+    raise SystemExit("KazeSU compatibility patch: source did not match expected upstream layout")
+PY
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
