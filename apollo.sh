@@ -499,10 +499,15 @@ if "void *ksu_compat_kvcalloc(" not in source:
 
 dispatch = root / "supercall/dispatch.c"
 source = dispatch.read_text()
-if "kvcalloc(" in source:
-    source = source.replace("kvcalloc(", "ksu_compat_kvcalloc(")
+import re
+patched, replacements = re.subn(r'(?<![A-Za-z0-9_])kvcalloc\\(', 'ksu_compat_kvcalloc(', source)
+if replacements:
+    source = patched
     dispatch.write_text(source)
-elif "ksu_compat_kvcalloc(" not in source:
+    print(f"Applied Linux 4.9 kvcalloc compatibility to {replacements} call(s)")
+elif "ksu_compat_kvcalloc(" in source:
+    print("Linux 4.9 kvcalloc compatibility already applied; leaving dispatch.c unchanged")
+else:
     raise SystemExit("KazeSU compatibility patch: dispatch allocation calls not found")
 
 print("Applied Linux 4.9 boottime and kvcalloc compatibility")
