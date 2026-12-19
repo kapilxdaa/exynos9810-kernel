@@ -160,10 +160,10 @@ int vfs_statfs(struct path *path, struct kstatfs *buf)
 #if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
 orig_flow:
 #endif
+	error = statfs_by_dentry(path->dentry, buf);
 #if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT) || defined(CONFIG_KSU_SUSFS_SUS_KSTAT)
 bypass_orig_flow:
-#endif // #if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_OPEN_REDIRECT)
-	error = statfs_by_dentry(path->dentry, buf);
+#endif
 	if (!error)
 		buf->f_flags = calculate_f_flags(path->mnt);
 	return error;
