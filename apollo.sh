@@ -2,7 +2,7 @@
 set -e
 #
 # Apollo Build Script V3.5
-# For Exynos9810 (International Only - Enforcing + KazeSU + SUSFS v2.3.0)
+# For Exynos9810 (International Only - Enforcing + KazeSU + Auto-detected SUSFS)
 # Forked from Exynos8890 Script
 # Coded by AnanJaser1211 @ 2019-2022
 # Modified by kapilxda
@@ -54,7 +54,7 @@ CR_PLATFORM=13.0.0
 CR_DATE=$(date +%d.%m.%Y)
 
 # General init
-# This branch requires the pinned KazeSU SUSFS inline-hook backend.
+# This branch uses the pinned KazeSU backend with optional source-detected SUSFS.
 # The KazeSU revision is pinned by the KernelSU git submodule entry.
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
@@ -77,7 +77,7 @@ CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
 
-# Fixed Build Settings (Enforcing + KazeSU + SUSFS v2.3.0 Always Enabled)
+# Fixed Build Settings (Enforcing + KazeSU; SUSFS auto-detected when present)
 CR_SELINUX="2"
 CR_KSU="y"
 CR_MKZIP="n"
@@ -319,7 +319,7 @@ BUILD_GENERATE_CONFIG()
 
 	echo " Building SELinux Enforcing Kernel"
 
-	echo " Verifying pinned KazeSU + SUSFS v2.3.0 integration"
+	echo " Verifying pinned KazeSU integration"
 	if [ ! -f "$CR_DIR/KernelSU/kernel/Kbuild" ] || [ ! -f "$CR_DIR/KernelSU/kernel/Kconfig" ]; then
 		echo " KazeSU submodule is missing or incomplete. Initialize the KazeSU submodule."
 		exit 1
@@ -559,6 +559,7 @@ BUILD_ZIMAGE()
 	$compile olddefconfig
 	grep -qx 'CONFIG_KSU=y' .config
 	grep -qx 'CONFIG_SECURITY_SELINUX=y' .config
+	grep -qx 'CONFIG_DEFAULT_SECURITY_SELINUX=y' .config
 	grep -qx 'CONFIG_SECURITY_SELINUX_DEVELOP=y' .config
 	! grep -qx 'CONFIG_SECURITY_SELINUX_BOOTPARAM=y' .config
 	! grep -qx 'CONFIG_SECURITY_SELINUX_DISABLE=y' .config
