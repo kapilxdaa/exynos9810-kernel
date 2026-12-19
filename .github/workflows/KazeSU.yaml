@@ -1,9 +1,6 @@
 name: Exynos9810 KazeSU-SUSFS Kernel
 
 on:
-  push:
-    branches:
-      - new1-kazesu
   workflow_dispatch:
     inputs:
       device:
