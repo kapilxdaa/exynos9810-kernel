@@ -1,4 +1,4 @@
-name: Build DS-ACK Kernel (Exynos9810)
+name: Uni-Exy9810-KSU-SUSFS
 
 on:
   workflow_dispatch:
