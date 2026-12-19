@@ -183,7 +183,7 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
-            expected_base="DS-ACK-V1.16-EXY9810-$CR_BUILD_DATE-KSU"
+            expected_base="DS-ACK-V1.16-EXY9810-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
             if [[ "$file_name" != "$expected_name" ]]; then
@@ -264,7 +264,7 @@ jobs:
               "N9 (N960F)") expected_device="N960F" ;;
               *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
             esac
-            expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-KSU"
+            expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
             if [[ "$file_name" != "$expected_name" ]]; then
