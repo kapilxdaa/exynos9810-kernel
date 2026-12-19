@@ -235,7 +235,7 @@ jobs:
 
           print("Verified one flashable ZIP containing G960F, G965F and N960F payloads.")
           PY
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS.zip" ]]; then
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
               echo "ERROR: SUSFS is present but the ZIP filename has no SUSFS suffix."
               exit 1
             fi
@@ -266,7 +266,7 @@ jobs:
               echo "ERROR: Expected device IMG $expected_name, got $file_name."
               exit 1
             fi
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS.img" ]]; then
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
               echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
               exit 1
             fi
