@@ -53,8 +53,8 @@ CR_PLATFORM=13.0.0
 CR_DATE=$(date +%d.%m.%Y)
 
 # General init
-# Select exactly one KazeSU hook backend after SUSFS detection.
-# KazeSU revision is pinned by the KernelSU git submodule entry.
+# This branch requires the pinned KazeSU SUSFS inline-hook backend.
+# The KazeSU revision is pinned by the KernelSU git submodule entry.
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
 export ARCH=$CR_ARCH
@@ -100,8 +100,20 @@ DETECT_SUSFS()
 		"$CR_DIR/fs/stat.c"
 		"$CR_DIR/fs/statfs.c"
 		"$CR_DIR/fs/compat.c"
+		"$CR_DIR/fs/readdir.c"
 		"$CR_DIR/fs/notify/fdinfo.c"
 		"$CR_DIR/fs/proc/fd.c"
+		"$CR_DIR/fs/proc/base.c"
+		"$CR_DIR/fs/proc/cmdline.c"
+		"$CR_DIR/fs/proc/task_mmu.c"
+		"$CR_DIR/fs/namei.c"
+		"$CR_DIR/fs/exec.c"
+		"$CR_DIR/fs/open.c"
+		"$CR_DIR/kernel/sys.c"
+		"$CR_DIR/kernel/reboot.c"
+		"$CR_DIR/kernel/kallsyms.c"
+		"$CR_DIR/mm/memory.c"
+		"$CR_DIR/security/selinux/avc.c"
 	)
 
 	if [ ! -s "$version_file" ]; then
@@ -118,6 +130,33 @@ DETECT_SUSFS()
 	for source_file in "${required_files[@]}"; do
 		if [ ! -s "$source_file" ]; then
 			echo "ERROR: Required SUSFS 2.3.0 source file is missing: $source_file"
+			exit 1
+		fi
+	done
+
+	local checks=(
+		"fs/readdir.c:susfs_is_inode_sus_path"
+		"fs/compat.c:susfs_is_inode_sus_path"
+		"fs/stat.c:susfs_sus_kstat_spoof_generic_fillattr"
+		"fs/statfs.c:susfs_sus_kstat_spoof_vfs_statfs"
+		"fs/proc/fd.c:susfs_sus_kstat_spoof_proc_fd_seq_show"
+		"fs/notify/fdinfo.c:susfs_sus_kstat_spoof_inotify_fdinfo"
+		"fs/proc/task_mmu.c:SUSFS_IS_INODE_SUS_MAP"
+		"fs/namei.c:SUSFS_IS_INODE_OPEN_REDIRECT"
+		"fs/proc/cmdline.c:susfs_spoof_cmdline_or_bootconfig"
+		"fs/namespace.c:susfs_get_non_sus_mnt_id_from_mnt"
+		"fs/exec.c:ksu_handle_execveat"
+		"fs/open.c:ksu_handle_faccessat"
+		"fs/read_write.c:ksu_is_init_rc_hook_enabled"
+		"drivers/input/input.c:ksu_is_input_hook_enabled"
+		"kernel/sys.c:ksu_handle_setresuid"
+		"kernel/reboot.c:ksu_handle_sys_reboot"
+	)
+	for check in "${checks[@]}"; do
+		local source_file="${check%%:*}"
+		local marker="${check#*:}"
+		if ! grep -Fq "$marker" "$CR_DIR/$source_file"; then
+			echo "ERROR: Missing required KazeSU/SUSFS integration '$marker' in $source_file."
 			exit 1
 		fi
 	done
