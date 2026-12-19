@@ -333,8 +333,10 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Commit" "$CR_KSU_PIN"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
+		printf " %-16s - %s\n" "SUSFS Commit" "$SUSFS_SOURCE_COMMIT"
 	fi
 	echo "----------------------------------------------"
 }
@@ -567,8 +569,10 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Commit" "$CR_KSU_PIN"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
+		printf " %-16s - %s\n" "SUSFS Commit" "$SUSFS_SOURCE_COMMIT"
 	fi
 	echo "----------------------------------------------"
 	echo " $CR_VARIANT kernel build finished."
@@ -812,7 +816,14 @@ PACK_KERNEL_ZIP()
 			printf 'LINUX_VERSION=%s\n' "$LINUX_VERSION"
 			printf 'RELEASE_VERSION=%s\n' "$zver"
 			printf 'KSU_VERSION=%s\n' "$KSU_GIT_TAG"
-			if [ "$SUSFS_DETECTED" = "y" ]; then printf 'SUSFS_VERSION=%s\n' "$SUSFS_VERSION"; else printf 'SUSFS_VERSION=Disabled\n'; fi
+			printf 'KSU_COMMIT=%s\n' "$CR_KSU_PIN"
+			if [ "$SUSFS_DETECTED" = "y" ]; then
+				printf 'SUSFS_VERSION=%s\n' "$SUSFS_VERSION"
+				printf 'SUSFS_COMMIT=%s\n' "$SUSFS_SOURCE_COMMIT"
+			else
+				printf 'SUSFS_VERSION=Disabled\n'
+				printf 'SUSFS_COMMIT=Disabled\n'
+			fi
 			printf 'SELINUX=Enforcing\n'
 		} > "$CR_OUTZIP/floyd/installer-info"
 		if [ ! -e "$CR_KERNEL" ] || [ ! -e "$CR_DTB" ]; then
