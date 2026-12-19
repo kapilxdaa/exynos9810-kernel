@@ -500,7 +500,7 @@ EOF
 		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
 		zver=$zver-SUSFS
 	fi
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-R$CR_BUILD_RUN_NUMBER
+	CR_ARTIFACT_NAME=$CR_IMAGE_NAME-R$CR_BUILD_RUN_NUMBER
 	zver=$zver-R$CR_BUILD_RUN_NUMBER
 
 	echo " $CR_VARIANT config generated "
@@ -535,7 +535,7 @@ BUILD_OUT()
 	printf " %-16s - %s Kb\n" "Compiled DTB" "$sizdT"
 	printf " %-16s - %s Kb\n" "Kernel Image" "$sizT"
 	printf " %-16s - %s Kb\n" "Boot Image" "$sizkT"
-	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
+	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/$CR_ARTIFACT_NAME.img"
 	echo "----------------------------------------------"
 }
 
@@ -633,8 +633,8 @@ PACK_BOOT_IMG()
 	echo -n "SEANDROIDENFORCE" >> "$CR_AIK/image-new.img"
 	mkdir -p "$CR_PRODUCT" "$CR_OUT"
 	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
-	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_IMAGE_NAME.img"
-	sizkT=$(du -k "$CR_OUT/$CR_IMAGE_NAME.img" | cut -f1)
+	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_ARTIFACT_NAME.img"
+	sizkT=$(du -k "$CR_OUT/$CR_ARTIFACT_NAME.img" | cut -f1)
 	echo " "
 	"$CR_AIK/cleanup.sh"
 	BUILD_CLEAN
