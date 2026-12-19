@@ -63,8 +63,6 @@
 #define TIF_PROC_UMOUNTED 33
 #define TIF_PROC_NO_SU 34
 #define TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT 35
-#define TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT 34
-#define TIF_PROC_NO_SU 35
 
 #define AS_FLAGS_SUS_PATH 33
 #define AS_FLAGS_SUS_MOUNT 34
@@ -141,22 +139,6 @@ struct fsnotify_mark *inode_mark,                             \
 struct fsnotify_mark *vfsmount_mark, u32 mask, void *data,    \
 int data_type, susfs_fname_t file_name, u32 cookie)
 #endif
-
-static inline bool susfs_is_current_proc_no_su(void) {
-	return test_thread_flag(TIF_PROC_NO_SU);
-}
-
-static inline void susfs_set_current_proc_no_su(void) {
-	set_thread_flag(TIF_PROC_NO_SU);
-}
-
-static inline void susfs_clear_current_proc_no_su(void) {
-	clear_thread_flag(TIF_PROC_NO_SU);
-}
-
-static inline void susfs_set_current_proc_umounted_for_zygote_next(void) {
-	set_thread_flag(TIF_PROC_UMOUNTED_FOR_ZYGOTE_NEXT);
-}
 
 static inline bool susfs_is_current_proc_umounted(void) {
 	return (likely(test_thread_flag(TIF_PROC_UMOUNTED)));
