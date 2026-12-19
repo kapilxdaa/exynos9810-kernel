@@ -48,7 +48,7 @@ All original copyright notices, license files, and applicable attributions remai
 | Kernel Version | Linux 4.9.337 |
 | Kernel Release | DS-ACK V1.16 |
 | Architecture | ARM64 |
-| Root Solution | [KazeSU v4.3.0](https://github.com/KazeSU/KazeSU) |
+| Root Solution | [KazeSU](https://github.com/KazeSU/KazeSU) |
 | SUSFS | [v2.3.0](https://github.com/wxx9248/susfs4ksu) |
 | Compiler | Google Clang 20.0.0 (R547379) |
 | SELinux | Enforcing |
