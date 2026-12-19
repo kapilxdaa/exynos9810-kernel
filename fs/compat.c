@@ -942,6 +942,11 @@ static int compat_filldir(struct dir_context *ctx, const char *name, int namlen,
 	buf->error = -EINVAL;	/* only used if we fail.. */
 	if (reclen > buf->count)
 		return -EINVAL;
+	d_ino = ino;
+	if (sizeof(d_ino) < sizeof(ino) && d_ino != ino) {
+		buf->error = -EOVERFLOW;
+		return -EOVERFLOW;
+	}
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	{
 		struct inode *inode = ilookup(buf->sb, ino);
@@ -955,11 +960,6 @@ static int compat_filldir(struct dir_context *ctx, const char *name, int namlen,
 	}
 orig_flow:
 #endif
-	d_ino = ino;
-	if (sizeof(d_ino) < sizeof(ino) && d_ino != ino) {
-		buf->error = -EOVERFLOW;
-		return -EOVERFLOW;
-	}
 	dirent = buf->previous;
 	if (dirent) {
 		if (signal_pending(current))
@@ -1048,6 +1048,9 @@ static int compat_filldir64(struct dir_context *ctx, const char *name,
 		sizeof(u64));
 	u64 off;
 
+	buf->error = -EINVAL;	/* only used if we fail.. */
+	if (reclen > buf->count)
+		return -EINVAL;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	{
 		struct inode *inode = ilookup(buf->sb, ino);
@@ -1061,9 +1064,6 @@ static int compat_filldir64(struct dir_context *ctx, const char *name,
 	}
 orig_flow:
 #endif
-	buf->error = -EINVAL;	/* only used if we fail.. */
-	if (reclen > buf->count)
-		return -EINVAL;
 	dirent = buf->previous;
 
 	if (dirent) {
