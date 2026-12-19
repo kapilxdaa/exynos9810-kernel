@@ -4,7 +4,7 @@
 # https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
 device=$(cat /proc/cmdline | sed 's/ /\n/g' | grep "androidboot.bootloader")
-if [ ! $device ] ; then
+if [ -z "$device" ]; then
     device=$1
 fi
 
