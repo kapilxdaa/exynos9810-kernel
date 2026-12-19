@@ -83,7 +83,6 @@ CR_KSU="y"
 CR_MKZIP="n"
 SUSFS_DETECTED="n"
 SUSFS_VERSION=""
-SUSFS_REQUIRED_VERSION="v2.3.0"
 KSU_EXPECTED_COMMIT="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
 
 # Default Compilation
@@ -115,7 +114,7 @@ DETECT_SUSFS()
 		exit 1
 	fi
 
-	SUSFS_VERSION=$(sed -n 's/^#define SUSFS_VERSION "\\([^"]*\\)".*/\\1/p' "$version_file")
+	SUSFS_VERSION=$(awk -F '"' '/^#define SUSFS_VERSION / { print $2; exit }' "$version_file")
 	if [ -z "$SUSFS_VERSION" ]; then
 		echo "ERROR: SUSFS source exists but SUSFS_VERSION is missing."
 		exit 1
@@ -159,6 +158,12 @@ DETECT_SUSFS()
 		"fs/namei.c:SUSFS_IS_INODE_OPEN_REDIRECT"
 		"fs/proc/cmdline.c:susfs_spoof_cmdline_or_bootconfig"
 		"fs/namespace.c:susfs_get_non_sus_mnt_id_from_mnt"
+		"fs/exec.c:ksu_handle_execveat"
+		"fs/open.c:ksu_handle_faccessat"
+		"fs/read_write.c:ksu_is_init_rc_hook_enabled"
+		"drivers/input/input.c:ksu_is_input_hook_enabled"
+		"kernel/sys.c:ksu_handle_setresuid"
+		"kernel/reboot.c:ksu_handle_sys_reboot"
 	)
 	for check in "${checks[@]}"; do
 		local source_file="${check%%:*}"
@@ -546,7 +551,7 @@ BUILD_ZIMAGE()
 			scripts/config --file .config --enable "KSU_SUSFS_$feature"
 		done
 	else
-		scripts/config --disable KSU_SUSFS --enable KSU_MANUAL_HOOK
+		scripts/config --file .config --disable KSU_SUSFS --enable KSU_MANUAL_HOOK
 		for feature in AUTO_SETUID_HOOK AUTO_INITRC_HOOK AUTO_INPUT_HOOK; do
 			scripts/config --file .config --enable "KSU_MANUAL_HOOK_$feature"
 		done
