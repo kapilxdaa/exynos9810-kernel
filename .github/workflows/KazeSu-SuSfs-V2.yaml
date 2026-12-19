@@ -63,13 +63,22 @@ jobs:
           fetch-depth: 1
           persist-credentials: true
 
-      - name: Fetch KazeSU tags
+      - name: Pin KazeSU source version
         shell: bash
+        env:
+          KAZESU_COMMIT_PIN: 62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f
         run: |
           set -euo pipefail
           git -C KernelSU rev-parse --git-dir >/dev/null
+          git -C KernelSU fetch --depth=1 origin "$KAZESU_COMMIT_PIN"
+          git -C KernelSU checkout --detach "$KAZESU_COMMIT_PIN"
+          ACTUAL_KAZESU_COMMIT="$(git -C KernelSU rev-parse HEAD)"
+          if [[ "$ACTUAL_KAZESU_COMMIT" != "$KAZESU_COMMIT_PIN" ]]; then
+            echo "ERROR: KazeSU commit mismatch. Expected $KAZESU_COMMIT_PIN, got $ACTUAL_KAZESU_COMMIT"
+            exit 1
+          fi
+          echo "Pinned KazeSU commit: $ACTUAL_KAZESU_COMMIT"
           git -C KernelSU fetch --unshallow --tags 2>/dev/null || git -C KernelSU fetch --tags
-          echo "KazeSU commit: $(git -C KernelSU rev-parse HEAD)"
           git -C KernelSU describe --tags --always
 
       - name: Install build dependencies
