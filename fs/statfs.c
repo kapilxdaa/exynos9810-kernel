@@ -66,6 +66,17 @@ static int statfs_by_dentry(struct dentry *dentry, struct kstatfs *buf)
 	return retval;
 }
 
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+int susfs_statfs_by_vfsmount(struct vfsmount *mnt, struct kstatfs *buf)
+{
+	int error = statfs_by_dentry(mnt->mnt_root, buf);
+
+	if (!error)
+		buf->f_flags = calculate_f_flags(mnt);
+	return error;
+}
+#endif
+
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
 #endif //#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
