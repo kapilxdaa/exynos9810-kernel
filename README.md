@@ -1,4 +1,4 @@
- <div align="center">
+<div align="center">
 
 # DS-ACK Exynos9810 Kernel
 
@@ -48,8 +48,8 @@ All original copyright notices, license files, and applicable attributions remai
 | Kernel Version | Linux 4.9.337 |
 | Kernel Release | DS-ACK V1.16 |
 | Architecture | ARM64 |
-| Root Solution | KazeSU v4.3.0 |
-| SUSFS | v2.3.0 |
+| Root Solution | [KazeSU v4.3.0](https://github.com/KazeSU/KazeSU) |
+| SUSFS | [v2.3.0](https://github.com/wxx9248/susfs4ksu) |
 | Compiler | Google Clang 20.0.0 (R547379) |
 | SELinux | Enforcing |
 | Android Platform Target | Android 16 |
@@ -72,65 +72,6 @@ All original copyright notices, license files, and applicable attributions remai
 - Updated KernelSU-Next to legacy v3.4.2 (33355) with Linux 4.9 backports and Exynos 9810 compatibility patches.
 - Reported UAPI version 5 to match the released KernelSU-Next Manager v3.4.2.
 - Reverted minimum/idle GPU frequency (and lower thermal throttling steps) from 338 MHz back to 260 MHz for SDHMS SIOP policy compliance and better idle power/thermal efficiency.
-
-## 🔒 Pinned Sources
-
-To keep builds consistent, the following source revisions are pinned.
-
-### KazeSU
-
-| Detail | Value |
-|:---|:---|
-| Version | `v4.3.0` |
-| Commit | `62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f` |
-| Source | [KazeSU Repository](https://github.com/KazeSU/KazeSU) |
-
-### SUSFS
-
-| Detail | Value |
-|:---|:---|
-| Version | `v2.3.0` |
-| Branch | `kernel-4.9-v2` |
-| Commit | `71345ded5af28f55d76ebcdc7a9df9cea56111e1` |
-| Source | [SUSFS Repository](https://github.com/wxx9248/susfs4ksu) |
-
-The expected SUSFS version and source revision are recorded in `SUSFS.lock` and checked during the build process.
-
-## 🛠️ Build Instructions
-
-Start the build using:
-
-```bash
-bash apollo.sh
-```
-
-The build script provides the available device and build configuration options.
-
-### Build Options
-
-| Option | Target | Output |
-|:---:|:---|:---|
-| 1 | Galaxy S9 (G960F) | Single-device IMG |
-| 2 | Galaxy S9+ (G965F) | Single-device IMG |
-| 3 | Galaxy Note9 (N960F) | Single-device IMG |
-| 4 | All supported devices | Universal ZIP |
-| 5 | Exit | — |
-
-## 📦 Build Output
-
-### Single-device build
-
-```text
-DS-ACK-V1.16-G965F-19122026-KazeSU-SUSFS-R10.img
-```
-
-### All-device build
-
-```text
-DS-ACK-V1.16-EXY9810-19122026-KazeSU-SUSFS-R10.zip
-```
-
-The all-device package uses the G960F base image and includes device-specific differential patches for G965F and N960F.
 
 ## 📲 Installation
 
