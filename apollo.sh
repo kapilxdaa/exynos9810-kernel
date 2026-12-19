@@ -585,7 +585,8 @@ BUILD_ZIMAGE()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Building zImage for $CR_VARIANT"
-	export LOCALVERSION=-$CR_IMAGE_NAME
+	CR_PHONE_VERSION_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE-KazeSU
+	export LOCALVERSION=-$CR_PHONE_VERSION_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
 	# Enforce SELinux while retaining runtime setenforce support for root managers.
