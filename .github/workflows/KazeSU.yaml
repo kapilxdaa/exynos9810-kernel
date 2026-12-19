@@ -1,9 +1,6 @@
 name: Exynos9810 KazeSU-SUSFS Kernel
 
 on:
-  push:
-    branches:
-      - new1-kazesu
   workflow_dispatch:
     inputs:
       device:
@@ -57,9 +54,18 @@ jobs:
           grep -Fq 'url = https://github.com/KazeSU/KazeSU.git' .gitmodules
           grep -Fq 'obj-$(CONFIG_KSU) += kernelsu/' drivers/Makefile
           grep -Fq 'source "drivers/kernelsu/Kconfig"' drivers/Kconfig
-          grep -Fq 'SUSFS_VERSION' include/linux/susfs.h
+          test "$(git -C KernelSU rev-parse HEAD)" = "62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
+          grep -Fqx '#define SUSFS_VERSION "v2.3.0"' include/linux/susfs.h
+          test -s fs/susfs.c
+          test -s include/linux/susfs_def.h
+          test -s fs/stat.c
+          test -s fs/statfs.c
+          grep -Fq 'config KSU_SUSFS' KernelSU/kernel/Kconfig
+          for feature in SUS_PATH SUS_MOUNT SUS_KSTAT SPOOF_UNAME ENABLE_LOG HIDE_KSU_SUSFS_SYMBOLS SPOOF_CMDLINE_OR_BOOTCONFIG OPEN_REDIRECT SUS_MAP; do
+            grep -Fq "config KSU_SUSFS_$feature" KernelSU/kernel/Kconfig
+          done
           echo "KazeSU commit: $(git -C KernelSU rev-parse HEAD)"
-          echo "KazeSU submodule and SUSFS integration verified."
+          echo "KazeSU and SUSFS v2.3.0 source checks passed."
 
       - name: Install build dependencies
         run: |
