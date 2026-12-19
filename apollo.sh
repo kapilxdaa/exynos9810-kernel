@@ -180,7 +180,6 @@ DETECT_SUSFS()
 	done
 
 	SUSFS_DETECTED="y"
-	echo "Detected and verified SUSFS $SUSFS_VERSION."
 }
 
 # Compiler Setup (Google Clang 20.0.0-r547379)
@@ -280,7 +279,6 @@ BUILD_OPTIONS()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
 	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
-	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
@@ -294,8 +292,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
-	printf " %-16s - %s\n" "KazeSU Commit" "${KSU_COMMIT:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Version" "${KSU_GIT_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -516,7 +513,6 @@ BUILD_OUT()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
 	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
-	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
@@ -530,8 +526,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
-	printf " %-16s - %s\n" "KazeSU Commit" "${KSU_COMMIT:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Version" "${KSU_GIT_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -770,6 +765,16 @@ PACK_KERNEL_ZIP()
 		rm -rf "$CR_OUTZIP"
 		mkdir -p "$CR_OUT"
 		cp -r "$CR_ZIP" "$CR_OUTZIP"
+		# Embed build metadata for the recovery installer; values come from this build.
+		KSU_GIT_TAG=$(git -C "$CR_DIR/KernelSU" describe --tags --abbrev=0 2>/dev/null || echo unknown)
+		LINUX_VERSION=$(make -s kernelversion 2>/dev/null || echo unknown)
+		{
+			printf 'LINUX_VERSION=%s\\n' "$LINUX_VERSION"
+			printf 'RELEASE_VERSION=%s\\n' "$zver"
+			printf 'KSU_VERSION=%s\\n' "$KSU_GIT_TAG"
+			if [ "$SUSFS_DETECTED" = "y" ]; then printf 'SUSFS_VERSION=%s\\n' "$SUSFS_VERSION"; else printf 'SUSFS_VERSION=Disabled\\n'; fi
+			printf 'SELINUX=Enforcing\\n'
+		} > "$CR_OUTZIP/floyd/installer-info"
 		if [ ! -e "$CR_KERNEL" ] || [ ! -e "$CR_DTB" ]; then
 			echo " Kernel or DTB not found! Abort "
 			exit 1
