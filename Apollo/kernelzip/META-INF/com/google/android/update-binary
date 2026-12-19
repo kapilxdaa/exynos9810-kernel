@@ -8,82 +8,192 @@ if [ -z "$device" ]; then
     device=$1
 fi
 
-if [[ $2 = 0 ]]; then
+if [ "$2" = "0" ]; then
     OUTFD="/dev/null"
 else
     OUTFD="/proc/self/fd/$2"
 fi
 ZIP=$3
+INSTALL_DATE=$(date +%d%m%y)
 
 ui_print() {
-        echo -n -e "ui_print $1\n" > $OUTFD
-        echo -n -e "ui_print\n" > $OUTFD
+    printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
 }
 
+set_progress() {
+    printf 'set_progress %s\n' "$1" > "$OUTFD"
+}
 
-if echo "$device" | grep -Eq 'G960F|G965F|N960F'; then
-    # Cleanup
-    cd /tmp
-    rm -rf floyd
-    unzip -o "$ZIP"
-    chmod 755 /tmp/floyd/tools/*
-    cd /tmp/floyd
-
-    bb=/tmp/floyd/tools/busybox
-    boot=$($bb find /dev/block/platform -iname boot)
-
-    
+abort_install() {
+    rm -rf /tmp/floyd /tmp/floydKernel
     ui_print " "
-    ui_print "fkv Installer"
-    ui_print " "
-
-    ui_print "Detecting device..."
-    if echo $device | grep 'G960[F]'; then
-        ui_print "- S9 G960F detected"
-        mv G960F-kernel kernel
-        mv G960F-dtb extra
-        sleep 1
-    elif echo $device | grep 'G965[F]'; then
-        ui_print "- S9+ G965F detected"
-        ./tools/bsdiff G960F-kernel kernel G965F-kernel
-        ./tools/bsdiff G960F-dtb extra G965F-dtb
-        sleep 1
-    elif echo $device | grep 'N960[F]'; then
-        ui_print "- Note9 N960F detected"
-        ./tools/bsdiff G960F-kernel kernel N960F-kernel
-        ./tools/bsdiff G960F-dtb extra N960F-dtb
-        sleep 1
-    else
-        ui_print "! Device is not supported"
-        ui_print "Aborting..."
-        sleep 1
-        exit
-    fi
-
-    ui_print "- Installing DS-ACK-V1 Kernel"
-    cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
-    cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
-    dd if=$boot of=/tmp/floydKernel/old-boot.img bs=4096
-    ./imgtool unpack old-boot.img
-    rm -rf kernel && cp /tmp/floyd/kernel kernel
-    rm -rf extra && cp /tmp/floyd/extra extra
-    ./imgtool repack -n old-boot.img
-    cp new-boot.img /tmp/floyd/boot.img
-    dd if=/tmp/floyd/boot.img of=$boot bs=4096
-    sleep 1
-
-    ui_print "- Cleaning leftovers.."
-    sleep 1
-    rm -rf /tmp/floyd
-    ui_print " "
-    ui_print "fkv Installed"
-    ui_print "Reboot and enjoy!"
-    ui_print " "
-    sync
-else
-    ui_print " "
-    ui_print "!! Device is not supported, aborting..."
+    ui_print "!! Installation failed!"
+    ui_print "$1"
+    ui_print "Please check recovery logs."
     ui_print " "
     exit 1
+}
+
+INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
+LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
+RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_VERSION=//p' | head -n 1)
+KSU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
+SUSFS_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SUSFS_VERSION=//p' | head -n 1)
+SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head -n 1)
+
+[ -n "$LINUX_VERSION" ] || LINUX_VERSION="Unknown"
+[ -n "$RELEASE_VERSION" ] || RELEASE_VERSION="Unknown"
+[ -n "$KSU_VERSION" ] || KSU_VERSION="Unknown"
+
+case "$RELEASE_VERSION" in
+    DS-ACK*|ds-ack*)
+        RELEASE_DISPLAY="$RELEASE_VERSION"
+        RELEASE_TAG=$(printf '%s' "$RELEASE_VERSION" | sed 's/ /-/g')
+        ;;
+    *)
+        RELEASE_DISPLAY="DS-ACK $RELEASE_VERSION"
+        RELEASE_TAG="DS-ACK-$RELEASE_VERSION"
+        ;;
+esac
+
+set_progress 0.10
+ui_print " "
+ui_print "=================================================="
+ui_print " $RELEASE_DISPLAY Kernel Installer For Exynos 9810"
+ui_print " Supported Models: SM-G960F / SM-G965F / SM-N960F"
+ui_print " By kapilxda"
+ui_print "=================================================="
+ui_print " "
+
+case "$device" in
+    *G960F*)
+        DEVICE_NAME="Samsung Galaxy S9"
+        DEVICE_MODEL="SM-G960F"
+        DEVICE_VARIANT="G960F"
+        ;;
+    *G965F*)
+        DEVICE_NAME="Samsung Galaxy S9+"
+        DEVICE_MODEL="SM-G965F"
+        DEVICE_VARIANT="G965F"
+        ;;
+    *N960F*)
+        DEVICE_NAME="Samsung Galaxy Note9"
+        DEVICE_MODEL="SM-N960F"
+        DEVICE_VARIANT="N960F"
+        ;;
+    *)
+        ui_print "!! Device is not supported, aborting..."
+        ui_print " "
+        exit 1
+        ;;
+esac
+
+ui_print "- Device : $DEVICE_NAME"
+ui_print "- Model  : $DEVICE_MODEL"
+ui_print " "
+ui_print "Installation Details"
+ui_print " "
+ui_print "- Kernel          : $LINUX_VERSION"
+ui_print "- Release Version : $RELEASE_DISPLAY"
+ui_print "- KazeSU          : $KSU_VERSION"
+
+case "$SUSFS_VERSION" in
+    ""|None|none|Disabled|disabled|Unknown|unknown)
+        HAS_SUSFS=0
+        ;;
+    *)
+        HAS_SUSFS=1
+        ui_print "- SUSFS           : $SUSFS_VERSION"
+        ;;
+esac
+
+[ -n "$SELINUX_MODE" ] && ui_print "- SELinux         : $SELINUX_MODE"
+ui_print " "
+
+set_progress 0.25
+ui_print "- Preparing Installation..."
+cd /tmp || abort_install "Could not access /tmp."
+rm -rf /tmp/floyd /tmp/floydKernel
+mkdir -p /tmp || abort_install "Could not prepare temporary directory."
+
+ui_print "- Extracting Kernel files..."
+unzip -o "$ZIP" || abort_install "Could not extract installer ZIP."
+cd /tmp/floyd || abort_install "Kernel package folder is missing."
+chmod 755 /tmp/floyd/tools/* 2>/dev/null
+
+bb=/tmp/floyd/tools/busybox
+[ -x "$bb" ] || abort_install "BusyBox tool is missing."
+[ -x /tmp/floyd/tools/bsdiff ] || abort_install "Device patch utility is missing."
+[ -x /tmp/floyd/tools/magiskboot ] || abort_install "Boot image tool is missing."
+
+set_progress 0.45
+if [ "$DEVICE_VARIANT" = "G960F" ]; then
+    mv G960F-kernel kernel || abort_install "Could not prepare G960F kernel."
+    mv G960F-dtb extra || abort_install "Could not prepare G960F DTB."
+else
+    [ -s "$DEVICE_VARIANT-kernel" ] || abort_install "Missing kernel patch for $DEVICE_VARIANT."
+    [ -s "$DEVICE_VARIANT-dtb" ] || abort_install "Missing DTB patch for $DEVICE_VARIANT."
+    ui_print "- Applying device-specific patches..."
+    ./tools/bsdiff G960F-kernel kernel "$DEVICE_VARIANT-kernel" || abort_install "Kernel patch failed."
+    ./tools/bsdiff G960F-dtb extra "$DEVICE_VARIANT-dtb" || abort_install "DTB patch failed."
 fi
 
+[ -s /tmp/floyd/kernel ] || abort_install "Prepared kernel image is missing."
+[ -s /tmp/floyd/extra ] || abort_install "Prepared DTB image is missing."
+
+boot=""
+for p in /dev/block/by-name/boot /dev/block/by-name/BOOT; do
+    if [ -e "$p" ]; then
+        boot="$p"
+        break
+    fi
+done
+[ -n "$boot" ] || boot=$("$bb" find /dev/block/platform -iname boot | "$bb" head -n 1)
+[ -n "$boot" ] || abort_install "Could not locate the boot partition."
+
+set_progress 0.65
+ui_print "- Unpacking boot image..."
+mkdir -p /tmp/floydKernel || abort_install "Could not create working directory."
+cd /tmp/floydKernel || abort_install "Could not access working directory."
+cp /tmp/floyd/tools/magiskboot imgtool && chmod 755 imgtool || abort_install "Could not prepare boot image tool."
+dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || abort_install "Could not back up current boot image."
+[ -s old-boot.img ] || abort_install "Boot image backup is empty."
+
+if [ -d /sdcard ] && [ -w /sdcard ]; then
+    cp /tmp/floydKernel/old-boot.img /sdcard/boot-org.img 2>/dev/null && \
+        ui_print "- Backup original boot img to /sdcard/boot-org.img"
+fi
+
+./imgtool unpack old-boot.img || abort_install "Boot image unpacking failed."
+
+ui_print "- Installing kernel..."
+cp /tmp/floyd/kernel kernel || abort_install "Could not install kernel into boot image."
+cp /tmp/floyd/extra extra || abort_install "Could not install DTB into boot image."
+
+set_progress 0.85
+ui_print "- Repacking boot image..."
+./imgtool repack -n old-boot.img || abort_install "Boot image repacking failed."
+[ -s new-boot.img ] || abort_install "Repacked boot image is missing."
+
+ui_print "- Flashing boot image..."
+dd if=new-boot.img of="$boot" bs=4096 || abort_install "Flashing boot image failed."
+sync
+
+set_progress 1.00
+ui_print "- Cleaning leftovers..."
+rm -rf /tmp/floyd /tmp/floydKernel
+
+ui_print " "
+if [ "$HAS_SUSFS" = "1" ]; then
+    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU-SUSFS Installed"
+else
+    ui_print "${RELEASE_TAG}-${INSTALL_DATE}-KazeSU Installed"
+fi
+ui_print " "
+ui_print "Reboot and enjoy!"
+ui_print " "
+ui_print "Thanks to @duhansysl @Redminote11te"
+ui_print " "
+ui_print "Build & Installer by kapilxda"
+ui_print " "
+sync
