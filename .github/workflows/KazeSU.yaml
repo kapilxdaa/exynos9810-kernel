@@ -1,4 +1,4 @@
-name: KazeSU + SUSFS
+name: KazeSU-SUSFS
 
 on:
   push:
