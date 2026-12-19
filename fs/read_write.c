@@ -586,7 +586,7 @@ SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)
 
 #ifdef CONFIG_KSU_SUSFS
 	if (static_branch_unlikely(&ksu_is_init_rc_hook_enabled))
-		ksu_handle_sys_read(fd, NULL, NULL);
+		ksu_handle_sys_read(fd, &buf, &count);
 #endif
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
