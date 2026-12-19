@@ -91,7 +91,9 @@ SUSFS_VERSION=""
 SUSFS_EXPECTED_VERSION="v2.3.0"
 # Upstream non-GKI Linux 4.9 SUSFS v2.3.0 port baseline.
 SUSFS_SOURCE_COMMIT="71345ded5af28f55d76ebcdc7a9df9cea56111e1"
-KSU_EXPECTED_COMMIT="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
+# KazeSU source pin (fixed commit; do not follow the legacy branch tip).
+CR_KSU_PIN="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
+CR_KSU_TAG="v4.3.0"
 
 # Default Compilation
 DEFAULT_TARGET=2   # star2lte (Galaxy S9+)
@@ -316,7 +318,7 @@ BUILD_IMAGE_NAME()
 BUILD_OPTIONS()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
-	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
+	KSU_GIT_TAG=$CR_KSU_TAG
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
@@ -330,7 +332,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s\n" "KazeSU Version" "${KSU_GIT_TAG:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -370,8 +372,8 @@ BUILD_GENERATE_CONFIG()
 	fi
 	local ksu_commit
 	ksu_commit=$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null || true)
-	if [ "$ksu_commit" != "$KSU_EXPECTED_COMMIT" ]; then
-		echo " ERROR: KazeSU commit mismatch. Expected $KSU_EXPECTED_COMMIT, found ${ksu_commit:-missing}."
+	if [ "$ksu_commit" != "$CR_KSU_PIN" ]; then
+		echo " ERROR: KazeSU commit mismatch. Expected $CR_KSU_PIN, found ${ksu_commit:-missing}."
 		exit 1
 	fi
 	if ! grep -Fq 'config KSU_SUSFS' "$CR_DIR/KernelSU/kernel/Kconfig"; then
@@ -550,7 +552,7 @@ EOF
 BUILD_OUT()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
-	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
+	KSU_GIT_TAG=$CR_KSU_TAG
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
 	local ENV_TYPE="Dirty Build"
@@ -564,7 +566,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s\n" "KazeSU Version" "${KSU_GIT_TAG:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -804,7 +806,7 @@ PACK_KERNEL_ZIP()
 		mkdir -p "$CR_OUT"
 		cp -r "$CR_ZIP" "$CR_OUTZIP"
 		# Embed build metadata for the recovery installer; values come from this build.
-		KSU_GIT_TAG=$(git -C "$CR_DIR/KernelSU" describe --tags --abbrev=0 2>/dev/null || echo unknown)
+		KSU_GIT_TAG=$CR_KSU_TAG
 		LINUX_VERSION=$(make -s kernelversion 2>/dev/null || echo unknown)
 		{
 			printf 'LINUX_VERSION=%s\n' "$LINUX_VERSION"
