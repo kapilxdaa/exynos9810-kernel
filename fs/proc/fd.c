@@ -85,7 +85,7 @@ static int seq_show(struct seq_file *m, void *v)
 			ino = inode->i_ino;
 			susfs_sus_kstat_spoof_proc_fd_seq_show(&mnt_id, &ino,
 					inode->i_sb->s_dev);
-			seq_printf(m, "pos:\\t%lli\\nflags:\\t0%o\\nmnt_id:\\t%i\\nino:\\t%lu\\n",
+			seq_printf(m, "pos:\t%lli\nflags:\t0%o\nmnt_id:\t%i\nino:\t%lu\n",
 					(long long)file->f_pos, f_flags, mnt_id, ino);
 			goto bypass_orig_flow;
 		}
