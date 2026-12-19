@@ -915,10 +915,6 @@ COMPAT_SYSCALL_DEFINE3(old_readdir, unsigned int, fd,
 	buf.sb = file_inode(f.file)->i_sb;
 orig_flow:
 #endif
-
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	buf.sb = file_inode(f.file)->i_sb;
-#endif
 	error = iterate_dir(f.file, &buf.ctx);
 	if (buf.result)
 		error = buf.result;
@@ -1020,15 +1016,15 @@ COMPAT_SYSCALL_DEFINE3(getdents, unsigned int, fd,
 		.count = count
 	};
 	int error;
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	int path_err = -EINVAL;
+	struct path path;
+#endif
 
 	if (!access_ok(VERIFY_WRITE, dirent, count))
 		return -EFAULT;
 
 	f = fdget_pos(fd);
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	int path_err = -EINVAL;
-	struct path path;
-#endif
 	if (!f.file)
 		return -EBADF;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
@@ -1041,10 +1037,6 @@ COMPAT_SYSCALL_DEFINE3(getdents, unsigned int, fd,
 	}
 	buf.sb = file_inode(f.file)->i_sb;
 orig_flow:
-#endif
-
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	buf.sb = file_inode(f.file)->i_sb;
 #endif
 	error = iterate_dir(f.file, &buf.ctx);
 	if (error >= 0)
@@ -1148,15 +1140,15 @@ COMPAT_SYSCALL_DEFINE3(getdents64, unsigned int, fd,
 		.count = count
 	};
 	int error;
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	int path_err = -EINVAL;
+	struct path path;
+#endif
 
 	if (!access_ok(VERIFY_WRITE, dirent, count))
 		return -EFAULT;
 
 	f = fdget_pos(fd);
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	int path_err = -EINVAL;
-	struct path path;
-#endif
 	if (!f.file)
 		return -EBADF;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
@@ -1169,10 +1161,6 @@ COMPAT_SYSCALL_DEFINE3(getdents64, unsigned int, fd,
 	}
 	buf.sb = file_inode(f.file)->i_sb;
 orig_flow:
-#endif
-
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	buf.sb = file_inode(f.file)->i_sb;
 #endif
 	error = iterate_dir(f.file, &buf.ctx);
 	if (error >= 0)
