@@ -67,6 +67,7 @@ static int statfs_by_dentry(struct dentry *dentry, struct kstatfs *buf)
 }
 
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+int susfs_statfs_by_vfsmount(struct vfsmount *mnt, struct kstatfs *buf);
 int susfs_statfs_by_vfsmount(struct vfsmount *mnt, struct kstatfs *buf)
 {
 	int error = statfs_by_dentry(mnt->mnt_root, buf);
