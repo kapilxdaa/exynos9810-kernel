@@ -67,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -d KernelSU/.git
+          git -C KernelSU rev-parse --git-dir >/dev/null
           git -C KernelSU fetch --unshallow --tags 2>/dev/null || git -C KernelSU fetch --tags
           echo "KazeSU commit: $(git -C KernelSU rev-parse HEAD)"
           git -C KernelSU describe --tags --always
@@ -239,6 +239,16 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
+            case "$DEVICE_INPUT" in
+              "S9 (G960F)") expected_device="G960F" ;;
+              "S9+ (G965F)") expected_device="G965F" ;;
+              "N9 (N960F)") expected_device="N960F" ;;
+              *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
+            esac
+            if [[ "$file_name" != *"$expected_device"* ]]; then
+              echo "ERROR: Expected $expected_device image, got $file_name."
+              exit 1
+            fi
             if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS.img" ]]; then
               echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
               exit 1
