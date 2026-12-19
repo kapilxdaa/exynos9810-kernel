@@ -769,11 +769,11 @@ PACK_KERNEL_ZIP()
 		KSU_GIT_TAG=$(git -C "$CR_DIR/KernelSU" describe --tags --abbrev=0 2>/dev/null || echo unknown)
 		LINUX_VERSION=$(make -s kernelversion 2>/dev/null || echo unknown)
 		{
-			printf 'LINUX_VERSION=%s\\n' "$LINUX_VERSION"
-			printf 'RELEASE_VERSION=%s\\n' "$zver"
-			printf 'KSU_VERSION=%s\\n' "$KSU_GIT_TAG"
-			if [ "$SUSFS_DETECTED" = "y" ]; then printf 'SUSFS_VERSION=%s\\n' "$SUSFS_VERSION"; else printf 'SUSFS_VERSION=Disabled\\n'; fi
-			printf 'SELINUX=Enforcing\\n'
+			printf 'LINUX_VERSION=%s\n' "$LINUX_VERSION"
+			printf 'RELEASE_VERSION=%s\n' "$zver"
+			printf 'KSU_VERSION=%s\n' "$KSU_GIT_TAG"
+			if [ "$SUSFS_DETECTED" = "y" ]; then printf 'SUSFS_VERSION=%s\n' "$SUSFS_VERSION"; else printf 'SUSFS_VERSION=Disabled\n'; fi
+			printf 'SELINUX=Enforcing\n'
 		} > "$CR_OUTZIP/floyd/installer-info"
 		if [ ! -e "$CR_KERNEL" ] || [ ! -e "$CR_DTB" ]; then
 			echo " Kernel or DTB not found! Abort "
