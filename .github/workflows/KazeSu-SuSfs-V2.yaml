@@ -123,6 +123,7 @@ jobs:
         run: |
           set -euo pipefail
           export CR_BUILD_DATE="$(date +%d%m%Y)"
+          echo "CR_BUILD_DATE=$CR_BUILD_DATE" >> "$GITHUB_ENV"
           echo "Build date: $CR_BUILD_DATE"
           echo "Workflow run number: $CR_BUILD_RUN_NUMBER"
 
@@ -150,6 +151,8 @@ jobs:
         shell: bash
         env:
           DEVICE_INPUT: ${{ inputs.device }}
+          CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          TZ: Asia/Kolkata
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/kernel-output"
