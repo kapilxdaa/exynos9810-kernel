@@ -272,6 +272,11 @@ out_copy_to_user:
 static DEFINE_MUTEX(susfs_mutex_lock_sus_kstat);
 static DEFINE_HASHTABLE(SUS_KSTAT_HLIST, 10);
 
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+extern int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
+extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
+#endif
+
 static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus_kstat_hlist *new_entry) {
 	struct path path;
 	struct inode *inode = NULL;
@@ -280,13 +285,13 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 
 	err = kern_path(target_pathname, 0, &path);
 	if (err) {
-		SUSFS_LOGE("failed opening file '%s'\n", target_pathname);
+		SUSFS_LOGE("failed opening file '%s'\\n", target_pathname);
 		return err;
 	}
 
 	inode = d_backing_inode(path.dentry);
 	if (!inode || !inode->i_mapping) {
-		SUSFS_LOGE("inode || inode->i_mapping is NULL\n");
+		SUSFS_LOGE("inode || inode->i_mapping is NULL\\n");
 		err = -ENOENT;
 		goto out_path_put_path;
 	}
@@ -294,28 +299,51 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 	if (inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
 		fi = get_fuse_inode(inode);
 		if (!fi || !fi->inode.i_mapping) {
-			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\n");
+			SUSFS_LOGE("fi || fi->inode.i_mapping is NULL\\n");
 			err = -ENOENT;
 			goto out_path_put_path;
 		}
-		set_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_mapping->flags);
 		new_entry->is_fuse = true;
 		new_entry->target_dev = fi->inode.i_sb->s_dev;
-		SUSFS_LOGI("flagged AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, fi->inode.i_sb->s_dev: %u, fi->nodeid: %llu, fi->inode.i_ino: %lu, fi->inode.i_mapping->flags: 0x%lx\n",
-					target_pathname, new_entry->is_fuse, fi->inode.i_sb->s_dev, fi->nodeid, fi->inode.i_ino, fi->inode.i_mapping->flags);
-		err = 0;
-		goto out_path_put_path;
+	} else {
+		new_entry->is_fuse = false;
+		new_entry->target_dev = inode->i_sb->s_dev;
 	}
 
-	set_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags);
-	new_entry->is_fuse = false;
-	new_entry->target_dev = inode->i_sb->s_dev;
-	SUSFS_LOGI("flagged AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, inode->i_sb->s_dev: %u,  inode->i_ino: %lu, inode->i_mapping->flags: 0x%lx\n",
-				target_pathname, new_entry->is_fuse, inode->i_sb->s_dev, inode->i_ino, inode->i_mapping->flags);
-		
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+	{
+		struct vfsmount *no_sus_vfsmnt;
+		struct path no_sus_path;
+
+		new_entry->spoofed_mnt_id =
+			susfs_get_non_sus_mnt_id_from_mnt(real_mount(path.mnt));
+		no_sus_vfsmnt = susfs_get_non_sus_vfsmnt_from_vfsmnt(path.mnt);
+		no_sus_path.mnt = no_sus_vfsmnt;
+		no_sus_path.dentry = no_sus_vfsmnt->mnt_root;
+		err = vfs_statfs(&no_sus_path, &new_entry->spoofed_kstatfs);
+		dput(no_sus_vfsmnt->mnt_root);
+		mntput(no_sus_vfsmnt);
+	}
+#else
+	new_entry->spoofed_mnt_id = real_mount(path.mnt)->mnt_id;
+	err = vfs_statfs(&path, &new_entry->spoofed_kstatfs);
+#endif
+	if (err)
+		goto out_path_put_path;
+
+	if (new_entry->is_fuse)
+		set_bit(AS_FLAGS_SUS_KSTAT, &fi->inode.i_mapping->flags);
+	else
+		set_bit(AS_FLAGS_SUS_KSTAT, &inode->i_mapping->flags);
+
+	SUSFS_LOGI("marked AS_FLAGS_SUS_KSTAT on pathname: '%s', is_fuse: %d, dev: %u, ino: %lu, spoofed_mnt_id: %d\\n",
+			target_pathname, new_entry->is_fuse, new_entry->target_dev,
+			new_entry->is_fuse ? fi->inode.i_ino : inode->i_ino,
+			new_entry->spoofed_mnt_id);
+
 out_path_put_path:
 	path_put(&path);
-	return 0;
+	return err;
 }
 
 void susfs_add_sus_kstat(void __user **user_info) {
