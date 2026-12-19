@@ -159,12 +159,14 @@ cp /tmp/floyd/tools/magiskboot imgtool && chmod 755 imgtool || abort_install "Co
 dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || abort_install "Could not back up current boot image."
 [ -s old-boot.img ] || abort_install "Boot image backup is empty."
 
-if [ -d /sdcard ] && [ -w /sdcard ]; then
-    cp /tmp/floydKernel/old-boot.img /sdcard/boot-org.img 2>/dev/null && \
-        ui_print "- Backup original boot img to /sdcard/boot-org.img"
-fi
-
 ./imgtool unpack old-boot.img || abort_install "Boot image unpacking failed."
+
+ui_print "- Backing up original boot image..."
+[ -d /sdcard ] && [ -w /sdcard ] || abort_install "Internal storage is not available for boot image backup."
+cp old-boot.img /sdcard/boot-org.img 2>/dev/null || abort_install "Could not save original boot image to /sdcard/boot-org.img."
+[ -s /sdcard/boot-org.img ] || abort_install "Original boot image backup is empty."
+"$bb" cmp -s old-boot.img /sdcard/boot-org.img || abort_install "Original boot image backup verification failed."
+ui_print "- Original boot image backed up: /sdcard/boot-org.img"
 
 ui_print "- Installing kernel..."
 cp /tmp/floyd/kernel kernel || abort_install "Could not install kernel into boot image."
