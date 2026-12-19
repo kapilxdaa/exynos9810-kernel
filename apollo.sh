@@ -51,7 +51,12 @@ CR_JOBS=$(nproc --all)
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
 # Current Date
-CR_DATE=$(date +%d.%m.%Y)
+CR_DATE=${CR_BUILD_DATE:-$(date +%d%m%Y)}
+CR_BUILD_RUN_NUMBER=${CR_BUILD_RUN_NUMBER:-0}
+if ! [[ "$CR_BUILD_RUN_NUMBER" =~ ^[0-9]+$ ]]; then
+	echo "ERROR: CR_BUILD_RUN_NUMBER must be numeric."
+	exit 1
+fi
 
 # General init
 # This branch uses the pinned KazeSU backend with optional source-detected SUSFS.
@@ -263,7 +268,11 @@ BUILD_CLEAN()
 BUILD_IMAGE_NAME()
 {
 	CR_IMAGE_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE
-	zver=$CR_NAME-$CR_VERSION-$CR_DATE
+	if [ "$CR_ALL_DEVICES" = "y" ]; then
+		zver=$CR_NAME-$CR_VERSION-EXY9810-$CR_DATE
+	else
+		zver=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE
+	fi
 }
 
 # Build options
@@ -487,13 +496,15 @@ CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
 EOF
 		echo " Enabling KazeSU manual hooks (SUSFS not present)"
 	fi
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
-	zver=$zver-KazeSU
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
+	zver=$zver-KSU
 
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
 		zver=$zver-SUSFS
 	fi
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-R$CR_BUILD_RUN_NUMBER
+	zver=$zver-R$CR_BUILD_RUN_NUMBER
 
 	echo " $CR_VARIANT config generated "
 	echo " "
@@ -682,6 +693,7 @@ BUILD_ALL()
 	echo "----------------------------------------------"
 	echo " Compiling ALL International targets (Enforcing + KazeSU)"
 	CR_MKZIP="y"
+	CR_ALL_DEVICES="y"
 
 	CR_TARGET=1
 	BUILD
