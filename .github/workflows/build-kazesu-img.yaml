@@ -1,4 +1,4 @@
-name: Build KazeSU-SUSFS Kernel (IMG)
+name: KazeSU-SUSFS 
 
 on:
   workflow_dispatch:
