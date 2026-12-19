@@ -69,8 +69,28 @@ jobs:
             flex git libelf-dev libncurses-dev libssl-dev lz4 python3 \
             python-is-python3 unzip wget zip zstd
 
-      - name: Cache Google Clang 20.0.0-r547379
-        uses: actions/cache@v4
+      - name: Restore Google Clang 20.0.0-r547379 cache
+        id: clang-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/toolchains/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-v1
+
+      - name: Download Google Clang on cache miss
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          CLANG_DIR="${{ runner.temp }}/toolchains/clang-20.0.0-r547379"
+          CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
+          mkdir -p "$CLANG_DIR"
+          curl -fL "$CLANG_URL" | tar -xz -C "$CLANG_DIR"
+          test -x "$CLANG_DIR/bin/clang"
+          test -d "$CLANG_DIR/lib"
+
+      - name: Save Google Clang cache before kernel build
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/toolchains/clang-20.0.0-r547379
           key: exynos9810-google-clang-r547379-v1
