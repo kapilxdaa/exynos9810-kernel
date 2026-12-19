@@ -4,8 +4,6 @@
 
 **A custom Linux 4.9.337 kernel for Samsung Exynos 9810 devices.**
 
-[![Linux](https://img.shields.io/badge/Linux-4.9.337-blue?logo=linux)](https://kernel.org/)
-[![Architecture](https://img.shields.io/badge/Architecture-ARM64-orange)](https://developer.arm.com/)
 [![KazeSU](https://img.shields.io/badge/KazeSU-v4.3.0-green)](https://github.com/KazeSU/KazeSU)
 [![SUSFS](https://img.shields.io/badge/SUSFS-v2.3.0-brightgreen)](https://github.com/wxx9248/susfs4ksu)
 [![Compiler](https://img.shields.io/badge/Compiler-Google%20Clang%2020.0.0-informational)](https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/)
@@ -75,44 +73,6 @@ To keep builds consistent, the following source revisions are pinned.
 
 The expected SUSFS version and source revision are recorded in `SUSFS.lock` and checked during the build process.
 
-## 🛠️ Build Instructions
-
-Start the build using:
-
-```bash
-bash apollo.sh
-```
-
-The build script provides the available device and build configuration options.
-
-### Build Options
-
-| Option | Target | Output |
-|:---:|:---|:---|
-| 1 | Galaxy S9 (G960F) | Single-device IMG |
-| 2 | Galaxy S9+ (G965F) | Single-device IMG |
-| 3 | Galaxy Note9 (N960F) | Single-device IMG |
-| 4 | All supported devices | Universal ZIP |
-| 5 | Exit | — |
-
-## 📦 Build Output
-
-### Single-device build
-
-Example for Galaxy S9+:
-
-```text
-DS-ACK-V1.16-G965F-19122026-KazeSU-SUSFS-R10.img
-```
-
-### All-device build
-
-```text
-DS-ACK-V1.16-EXY9810-19122026-KazeSU-SUSFS-R10.zip
-```
-
-The all-device package uses the G960F base image and includes device-specific differential patches for G965F and N960F.
-
 ## 📲 Installation
 
 1. Download the ZIP package for all supported devices.
@@ -127,11 +87,11 @@ The all-device package uses the G960F base image and includes device-specific di
 
 | Project | Repository |
 |:---|:---|
-| DS-ACK Exynos9810 Kernel | [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel) |
-| Duhan Exynos9810 Kernel | [duhansysl/exynos9810-kernel](https://github.com/duhansysl/exynos9810-kernel) |
-| Apollo | [ananjaser1211/Apollo](https://github.com/ananjaser1211/Apollo) |
-| KazeSU | [KazeSU/KazeSU](https://github.com/KazeSU/KazeSU) |
-| SUSFS | [wxx9248/susfs4ksu](https://github.com/wxx9248/susfs4ksu) |
+| DS-ACK Exynos9810 Kernel | [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel/tree/DSACK-V1.16-KazeSU-SUSFS)
+| Duhan Exynos9810 Kernel | [duhansysl/exynos9810-kernel](https://github.com/duhansysl/exynos9810-kernel)
+| Apollo | [ananjaser1211/Apollo](https://github.com/ananjaser1211/Apollo)
+| KazeSU | [KazeSU/KazeSU](https://github.com/KazeSU/KazeSU)
+| SUSFS | [wxx9248/susfs4ksu](https://github.com/wxx9248/susfs4ksu)
 
 ## 🙏 Credits
 
