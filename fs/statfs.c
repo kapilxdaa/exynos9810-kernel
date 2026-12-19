@@ -103,10 +103,9 @@ static int susfs_statfs_by_dentry(struct dentry *dentry, struct kstatfs *buf,
 	retval = security_sb_statfs(dentry);
 	if (retval)
 		return retval;
-	if (susfs_sus_kstat_spoof_vfs_statfs(d_backing_inode(dentry), buf, is_fuse))
-		goto orig_flow;
-	retval = dentry->d_sb->s_op->statfs(dentry, buf);
-orig_flow:
+	retval = susfs_sus_kstat_spoof_vfs_statfs(d_backing_inode(dentry), buf, is_fuse);
+	if (retval)
+		retval = dentry->d_sb->s_op->statfs(dentry, buf);
 	if (retval == 0 && buf->f_frsize == 0)
 		buf->f_frsize = buf->f_bsize;
 	return retval;
