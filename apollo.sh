@@ -258,7 +258,7 @@ BUILD_IMAGE_NAME()
 BUILD_OPTIONS()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
-	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo legacy)
+	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
 	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
@@ -274,6 +274,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
 	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Commit" "${KSU_COMMIT:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -484,7 +485,7 @@ EOF
 BUILD_OUT()
 {
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
-	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo legacy)
+	KSU_GIT_TAG=$(git -C KernelSU describe --tags --abbrev=0 2>/dev/null || echo v4.1.0)
 	KSU_COMMIT=$(git -C KernelSU rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
@@ -500,6 +501,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "Enforcing"
 	printf " %-16s - %s (%s)\n" "KazeSU Version" "${KSU_GIT_TAG:-legacy}" "${KSU_VERSION:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Commit" "${KSU_COMMIT:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
