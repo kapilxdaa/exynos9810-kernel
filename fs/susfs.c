@@ -272,6 +272,7 @@ out_copy_to_user:
 static DEFINE_MUTEX(susfs_mutex_lock_sus_kstat);
 static DEFINE_HASHTABLE(SUS_KSTAT_HLIST, 10);
 
+extern int susfs_statfs_by_vfsmount(struct vfsmount *mnt, struct kstatfs *buf);
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 extern int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
 extern struct vfsmount *susfs_get_non_sus_vfsmnt_from_vfsmnt(struct vfsmount *vfsmnt);
@@ -313,20 +314,18 @@ static int susfs_mark_inode_sus_kstat(char *target_pathname, struct st_susfs_sus
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 	{
 		struct vfsmount *no_sus_vfsmnt;
-		struct path no_sus_path;
 
 		new_entry->spoofed_mnt_id =
 			susfs_get_non_sus_mnt_id_from_mnt(real_mount(path.mnt));
 		no_sus_vfsmnt = susfs_get_non_sus_vfsmnt_from_vfsmnt(path.mnt);
-		no_sus_path.mnt = no_sus_vfsmnt;
-		no_sus_path.dentry = no_sus_vfsmnt->mnt_root;
-		err = vfs_statfs(&no_sus_path, &new_entry->spoofed_kstatfs);
+		err = susfs_statfs_by_vfsmount(no_sus_vfsmnt,
+				&new_entry->spoofed_kstatfs);
 		dput(no_sus_vfsmnt->mnt_root);
 		mntput(no_sus_vfsmnt);
 	}
 #else
 	new_entry->spoofed_mnt_id = real_mount(path.mnt)->mnt_id;
-	err = vfs_statfs(&path, &new_entry->spoofed_kstatfs);
+	err = susfs_statfs_by_vfsmount(path.mnt, &new_entry->spoofed_kstatfs);
 #endif
 	if (err)
 		goto out_path_put_path;
