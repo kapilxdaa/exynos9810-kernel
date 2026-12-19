@@ -533,8 +533,8 @@ CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK=y
 EOF
 		echo " Enabling KazeSU manual hooks (SUSFS not present)"
 	fi
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
-	zver=$zver-KSU
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-KazeSU
+	zver=$zver-KazeSU
 
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
