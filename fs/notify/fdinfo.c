@@ -123,7 +123,7 @@ static void inotify_fdinfo(struct seq_file *m, struct fsnotify_mark *mark)
 						inode_mark->wd, ino, dev,
 						inotify_mark_user_mask(mark));
 				show_mark_fhandle(m, inode);
-				seq_putc(m, '\\n');
+				seq_putc(m, '\n');
 				iput(inode);
 				return;
 			}
@@ -185,7 +185,11 @@ void inotify_show_fdinfo(struct seq_file *m, struct file *f)
 
 #ifdef CONFIG_FANOTIFY
 
+#if defined(CONFIG_KSU_SUSFS_SUS_MOUNT) || defined(CONFIG_KSU_SUSFS_SUS_KSTAT)
+static void fanotify_fdinfo(struct seq_file *m, struct fsnotify_mark *mark, struct file *file __maybe_unused)
+#else
 static void fanotify_fdinfo(struct seq_file *m, struct fsnotify_mark *mark)
+#endif
 {
 	unsigned int mflags = 0;
 	struct inode *inode;
