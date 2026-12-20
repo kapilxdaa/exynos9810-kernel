@@ -129,7 +129,16 @@ DETECT_SUSFS()
 		exit 1
 	fi
 
-	SUSFS_VERSION=$(awk -F '"' '/^#define SUSFS_VERSION / { print $2; exit }' "$version_file")
+	# Accept normal spacing or tabs in the SUSFS version define.
+	SUSFS_VERSION=$(awk '
+		/^[[:space:]]*#define[[:space:]]+SUSFS_VERSION[[:space:]]+"/ {
+			line=$0
+			sub(/^[^"]*"/, "", line)
+			sub(/".*$/, "", line)
+			print line
+			exit
+		}
+	' "$version_file")
 	if [ -z "$SUSFS_VERSION" ]; then
 		echo "ERROR: SUSFS source exists but SUSFS_VERSION is missing."
 		exit 1
@@ -225,6 +234,7 @@ DETECT_SUSFS()
 	done
 
 	SUSFS_DETECTED="y"
+	echo "SUSFS Detection: ENABLED ($SUSFS_VERSION) - source, integration markers, and lock verified."
 }
 
 # Compiler Setup (Google Clang 20.0.0-r547379)
