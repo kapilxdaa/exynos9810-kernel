@@ -63,13 +63,12 @@ INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
 [ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
 
 LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
-RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_VERSION=//p' | head -n 1)
-KSU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
-SUSFS_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SUSFS_VERSION=//p' | head -n 1)
-SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head -n 1)
-
+CR_NAME=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_NAME=//p' | head -n 1)
+CR_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_VERSION=//p' | head -n 1)
 [ -n "$LINUX_VERSION" ] || abort_install "Kernel version information is missing."
-[ -n "$RELEASE_VERSION" ] || abort_install "Release version information is missing."
+[ -n "$CR_NAME" ] || abort_install "Kernel name information is missing."
+[ -n "$CR_VERSION" ] || abort_install "Release version information is missing."
+[ -n "$RELEASE_DISPLAY" ] || abort_install "Release display information is missing."
 [ -n "$KSU_VERSION" ] || abort_install "KazeSU version information is missing."
 
 RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Dd][Ss]-[Aa][Cc][Kk]-[Vv]\([0-9][0-9.]*\).*/v\1/p')
@@ -81,7 +80,7 @@ set_progress 0.10
 
 ui_print " "
 ui_print "=================================================="
-ui_print " New DS-ACK-$RELEASE_DISPLAY for Exynos 9810"
+ui_print " New $RELEASE_DISPLAY for Exynos 9810"
 ui_print " By kapilxda"
 ui_print " Supported Models SM-G960F / SM-G965F / SM-N960F"
 ui_print "=================================================="
@@ -116,7 +115,7 @@ ui_print " "
 ui_print "Installation Details"
 ui_print " "
 ui_print "- Kernel Version  : $LINUX_VERSION"
-ui_print "- Release Version : $RELEASE_DISPLAY"
+ui_print "- Release Version : $CR_VERSION"
 ui_print "- KazeSU Version  : $KSU_VERSION"
 ui_print "- SUSFS Version   : $SUSFS_VERSION"
 ui_print "- SELinux Status  : $SELINUX_MODE"
