@@ -115,22 +115,11 @@ ui_print "- Model  : $DEVICE_MODEL"
 ui_print " "
 ui_print "Installation Details"
 ui_print " "
-ui_print "- Kernel          : $LINUX_VERSION"
+ui_print "- Kernel Version  : $LINUX_VERSION"
 ui_print "- Release Version : $RELEASE_DISPLAY"
-ui_print "- KazeSU          : $KSU_VERSION"
-
-case "$SUSFS_VERSION" in
-    ""|None|none|Disabled|disabled|Unknown|unknown)
-        HAS_SUSFS=0
-        ;;
-    *)
-        HAS_SUSFS=1
-        ui_print "- SUSFS           : $SUSFS_VERSION"
-        ;;
-esac
-
-[ -n "$SELINUX_MODE" ] && ui_print "- SELinux         : $SELINUX_MODE"
-
+ui_print "- KazeSU Version  : $KSU_VERSION"
+ui_print "- SUSFS Version   : $SUSFS_VERSION"
+ui_print "- SELinux Status  : $SELINUX_MODE"
 ui_print " "
 
 set_progress 0.25
