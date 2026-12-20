@@ -124,10 +124,6 @@ DETECT_SUSFS()
 		exit 1
 	fi
 
-	if [ "$has_header" != "y" ] || [ "$has_impl" != "y" ]; then
-		echo "ERROR: Partial SUSFS source detected (susfs.h/fs/susfs.c mismatch)."
-		exit 1
-	fi
 
 	# Accept normal spacing or tabs in the SUSFS version define.
 	SUSFS_VERSION=$(awk '
