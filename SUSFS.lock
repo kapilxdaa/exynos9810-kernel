@@ -22,4 +22,4 @@ include/linux/susfs.h=c685205494136e1b2e9b12cdab3ec2d9b03bc963
 include/linux/susfs_def.h=3dade3476a3106ba87a18ae63ac9238eda30a2aa
 include/linux/timekeeping.h=91d2df2aaa5fb94b0f5235a7ed49c2e97a8d0d5f
 kernel/reboot.c=a80f9c84775287243e292e0b183e22f43edbd67f
-kernel/sys.c=84c6ddc43d79f019f137f6f0e6e2b7ebf12d812b
+kernel/sys.c=48382eec222481c506df471174b3c0bb4f545e6c
