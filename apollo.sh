@@ -322,6 +322,13 @@ BUILD_IMAGE_NAME()
 # Build options
 BUILD_OPTIONS()
 {
+	# Display the selected mode; BUILD_ZIMAGE validates it against the final .config.
+	case "$CR_SELINUX_MODE" in
+		enforcing) SELINUX_DISPLAY="Enforcing" ;;
+		permissive) SELINUX_DISPLAY="Permissive" ;;
+		*) echo "ERROR: Invalid SELinux mode: $CR_SELINUX_MODE"; exit 1 ;;
+	esac
+
 	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
 	KSU_GIT_TAG=$CR_KSU_TAG
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
