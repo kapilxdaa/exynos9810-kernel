@@ -19,6 +19,14 @@ on:
           - "S9+ (G965F)"
           - "N9 (N960F)"
           - "All 3 Devices (Single Flashable ZIP)"
+      selinux:
+        description: "Select SELinux mode"
+        type: choice
+        required: true
+        default: "Enforcing"
+        options:
+          - "Enforcing"
+          - "Permissive"
       clean:
         description: "Clean build"
         type: choice
@@ -127,11 +135,12 @@ jobs:
         env:
           DEVICE_INPUT: ${{ inputs.device }}
           CLEAN_INPUT: ${{ inputs.clean }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
           TZ: Asia/Kolkata
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
-          export CR_BUILD_DATE="$(date +%d%m%Y)"
+          export CR_BUILD_DATE="$(date +%d.%m.%Y)"
           echo "CR_BUILD_DATE=$CR_BUILD_DATE" >> "$GITHUB_ENV"
 
           case "$DEVICE_INPUT" in
@@ -140,6 +149,12 @@ jobs:
             "N9 (N960F)") export CR_TARGET=3 ;;
             "All 3 Devices (Single Flashable ZIP)") export CR_TARGET=4 ;;
             *) echo "ERROR: Unknown device selection: $DEVICE_INPUT"; exit 1 ;;
+          esac
+
+          case "$SELINUX_INPUT" in
+            "Enforcing") export CR_SELINUX_MODE=enforcing ;;
+            "Permissive") export CR_SELINUX_MODE=permissive ;;
+            *) echo "ERROR: Unknown SELinux selection: $SELINUX_INPUT"; exit 1 ;;
           esac
 
           case "$CLEAN_INPUT" in
