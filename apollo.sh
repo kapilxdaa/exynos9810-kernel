@@ -386,6 +386,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "SELinux" "$SELINUX_DISPLAY"
 	printf " %-16s - %s\n" "KazeSU Source" "${CR_KSU_SOURCE_MODE} (${CR_KSU_COMMIT:0:8})"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
+	printf " %-16s - %s\n" "KazeSU Code" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -604,9 +605,17 @@ EOF
 # Kernel information Function
 BUILD_OUT()
 {
-	KSU_GIT_COUNT=0
 	KSU_GIT_TAG=$CR_KSU_TAG
-	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
+	if [ -e "$CR_DIR/KernelSU/.git" ]; then
+		KSU_GIT_COUNT=$(git -C "$CR_DIR/KernelSU" rev-list --count HEAD)
+	else
+		KSU_GIT_COUNT=$(awk -F= '$1=="LOCAL_VERSION" {print $2}' "$CR_DIR/KernelSU/KAZESU_SOURCE.lock")
+	fi
+	if ! [[ "$KSU_GIT_COUNT" =~ ^[0-9]+$ ]]; then
+		echo "ERROR: Invalid KazeSU LOCAL_VERSION in source metadata: ${KSU_GIT_COUNT:-missing}"
+		exit 1
+	fi
+	KSU_VERSION=$((30000 + KSU_GIT_COUNT + 700))
 
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
