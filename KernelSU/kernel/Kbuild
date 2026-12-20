@@ -146,9 +146,9 @@ KSU_SOURCE_LOCK := $(KSU_SRC)/../KAZESU_SOURCE.lock
 ifeq ($(shell test -s $(KSU_SOURCE_LOCK) && echo yes),)
 $(error Missing KazeSU source lock: $(KSU_SOURCE_LOCK))
 endif
-KSU_LOCAL_VERSION := $(shell awk -F= '$1=="LOCAL_VERSION" {print $2}' $(KSU_SOURCE_LOCK))
-KSU_TAG_NAME := $(shell awk -F= '$1=="TAG" {print $2}' $(KSU_SOURCE_LOCK))
-KSU_COMMIT_SHA := $(shell awk -F= '$$1=="COMMIT" {print substr($$2,1,8)}' $(KSU_SOURCE_LOCK))
+KSU_LOCAL_VERSION := $(shell grep '^LOCAL_VERSION=' $(KSU_SOURCE_LOCK) | cut -d= -f2)
+KSU_TAG_NAME := $(shell grep '^TAG=' $(KSU_SOURCE_LOCK) | cut -d= -f2)
+KSU_COMMIT_SHA := $(shell grep '^COMMIT=' $(KSU_SOURCE_LOCK) | cut -d= -f2 | cut -c1-8)
 KSU_BRANCH_NAME := vendored
 ifeq ($(strip $(KSU_LOCAL_VERSION)),)
 $(error KazeSU source lock does not contain LOCAL_VERSION)
