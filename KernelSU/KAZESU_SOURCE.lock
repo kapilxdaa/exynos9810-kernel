@@ -1,0 +1,4 @@
+SOURCE=Fixed
+COMMIT=62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f
+TAG=v4.3.0
+UPSTREAM=https://github.com/KazeSU/KazeSU.git

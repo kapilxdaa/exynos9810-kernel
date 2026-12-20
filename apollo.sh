@@ -98,12 +98,38 @@ SUSFS_EXPECTED_VERSION="v2.3.0"
 SUSFS_SOURCE_COMMIT="71345ded5af28f55d76ebcdc7a9df9cea56111e1"
 # KazeSU source pin (fixed commit; do not follow the legacy branch tip).
 CR_KSU_PIN="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
-CR_KSU_TAG="v4.3.0"
+CR_KSU_SOURCE_MODE=${CR_KSU_SOURCE_MODE:-fixed}
+CR_KSU_COMMIT=${CR_KSU_COMMIT:-$CR_KSU_PIN}
+CR_KSU_TAG=${CR_KSU_TAG:-v4.3.0}
+case "$CR_KSU_SOURCE_MODE" in
+	fixed|latest) ;;
+	*) echo "ERROR: CR_KSU_SOURCE_MODE must be fixed or latest."; exit 1 ;;
+esac
 
 # Default Compilation
 DEFAULT_TARGET=2   # star2lte (Galaxy S9+)
 DEFAULT_CLEAN=n    # dirty
 #####################################################
+
+VERIFY_KAZESU_SOURCE()
+{
+	local source_lock="$CR_DIR/KernelSU/KAZESU_SOURCE.lock"
+	local locked_commit
+	if [ ! -s "$CR_DIR/KernelSU/kernel/Kbuild" ] || [ ! -s "$source_lock" ]; then
+		echo "ERROR: KazeSU source snapshot is missing or incomplete."
+		exit 1
+	fi
+	locked_commit=$(awk -F= '$1=="COMMIT" {print $2}' "$source_lock")
+	if ! [[ "$CR_KSU_COMMIT" =~ ^[0-9a-f]{40}$ ]] || [ "$locked_commit" != "$CR_KSU_COMMIT" ]; then
+		echo "ERROR: KazeSU source lock mismatch. Expected $CR_KSU_COMMIT, found ${locked_commit:-missing}."
+		exit 1
+	fi
+	if [ "$CR_KSU_SOURCE_MODE" = "fixed" ] && [ "$CR_KSU_COMMIT" != "$CR_KSU_PIN" ]; then
+		echo "ERROR: Fixed KazeSU source must use pinned commit $CR_KSU_PIN."
+		exit 1
+	fi
+	echo "Verified KazeSU source: $CR_KSU_SOURCE_MODE | $CR_KSU_COMMIT | $CR_KSU_TAG"
+}
 
 # Require and validate the checked-in SUSFS source and KazeSU backend.
 DETECT_SUSFS()
@@ -143,12 +169,7 @@ DETECT_SUSFS()
 		echo "ERROR: SUSFS version mismatch. Expected $SUSFS_EXPECTED_VERSION (upstream base $SUSFS_SOURCE_COMMIT), found $SUSFS_VERSION."
 		exit 1
 	fi
-	local kazesu_commit
-	kazesu_commit=$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null || true)
-	if [ "$kazesu_commit" != "$CR_KSU_PIN" ]; then
-		echo "ERROR: KazeSU submodule commit mismatch. Expected $CR_KSU_PIN, found ${kazesu_commit:-missing}."
-		exit 1
-	fi
+ 	VERIFY_KAZESU_SOURCE
 	echo "Verified SUSFS $SUSFS_VERSION (upstream Linux 4.9 port commit: $SUSFS_SOURCE_COMMIT)"
 	# Verify the exact checked-in SUSFS implementation against SUSFS.lock.
 	local lock_file="$CR_DIR/SUSFS.lock"
@@ -351,7 +372,7 @@ BUILD_OPTIONS()
 		*) echo "ERROR: Invalid SELinux mode: $CR_SELINUX_MODE"; exit 1 ;;
 	esac
 
-	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
+	KSU_GIT_COUNT=0
 	KSU_GIT_TAG=$CR_KSU_TAG
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
@@ -366,6 +387,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "Google Clang 20.0.0-r547379"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$SELINUX_DISPLAY"
+	printf " %-16s - %s\n" "KazeSU Source" "${CR_KSU_SOURCE_MODE} (${CR_KSU_COMMIT:0:8})"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -399,15 +421,10 @@ BUILD_GENERATE_CONFIG()
 
 	echo " Building SELinux $CR_SELINUX_MODE Kernel"
 
-	echo " Verifying pinned KazeSU integration"
-	if [ ! -f "$CR_DIR/KernelSU/kernel/Kbuild" ] || [ ! -f "$CR_DIR/KernelSU/kernel/Kconfig" ]; then
-		echo " KazeSU submodule is missing or incomplete. Initialize the KazeSU submodule."
-		exit 1
-	fi
-	local ksu_commit
-	ksu_commit=$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null || true)
-	if [ "$ksu_commit" != "$CR_KSU_PIN" ]; then
-		echo " ERROR: KazeSU commit mismatch. Expected $CR_KSU_PIN, found ${ksu_commit:-missing}."
+	echo " Verifying KazeSU integration"
+	VERIFY_KAZESU_SOURCE
+	if [ ! -f "$CR_DIR/KernelSU/kernel/Kconfig" ]; then
+		echo " ERROR: KazeSU kernel Kconfig is missing."
 		exit 1
 	fi
 	if ! grep -Fq 'config KSU_SUSFS' "$CR_DIR/KernelSU/kernel/Kconfig"; then
@@ -590,7 +607,7 @@ EOF
 # Kernel information Function
 BUILD_OUT()
 {
-	KSU_GIT_COUNT=$(git -C KernelSU rev-list --count HEAD 2>/dev/null || echo 0)
+	KSU_GIT_COUNT=0
 	KSU_GIT_TAG=$CR_KSU_TAG
 	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
 
