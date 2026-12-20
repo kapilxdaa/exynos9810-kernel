@@ -369,9 +369,26 @@ BUILD_OPTIONS()
 		*) echo "ERROR: Invalid SELinux mode: $CR_SELINUX_MODE"; exit 1 ;;
 	esac
 
-	KSU_GIT_COUNT=0
-	KSU_GIT_TAG=$CR_KSU_TAG
-	KSU_VERSION=$((30700 + KSU_GIT_COUNT))
+	# Match KernelSU/kernel/Kbuild: use the checked-out Git revision when
+	# KazeSU metadata exists, otherwise use the immutable vendored source lock.
+	local KSU_LOCAL_VERSION=""
+	local KSU_LOCK="$CR_DIR/KernelSU/KAZESU_SOURCE.lock"
+	if [ -e "$CR_DIR/KernelSU/.git" ]; then
+		KSU_LOCAL_VERSION=$(git -C "$CR_DIR/KernelSU/kernel" rev-list --count HEAD)
+		KSU_GIT_TAG=$(git -C "$CR_DIR/KernelSU/kernel" describe --abbrev=0 --tags 2>/dev/null || echo "v4.1.0")
+	else
+		if [ ! -s "$KSU_LOCK" ]; then
+			echo "ERROR: KazeSU source lock is missing; cannot calculate version code."
+			exit 1
+		fi
+		KSU_LOCAL_VERSION=$(awk -F= '$1=="LOCAL_VERSION" {print $2}' "$KSU_LOCK")
+		KSU_GIT_TAG=$(awk -F= '$1=="TAG" {print $2}' "$KSU_LOCK")
+	fi
+	if ! [[ "$KSU_LOCAL_VERSION" =~ ^[0-9]+$ ]]; then
+		echo "ERROR: Invalid KazeSU LOCAL_VERSION: ${KSU_LOCAL_VERSION:-missing}"
+		exit 1
+	fi
+	KSU_VERSION=$((30000 + KSU_LOCAL_VERSION + 700))
 
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
@@ -386,7 +403,6 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "SELinux" "$SELINUX_DISPLAY"
 	printf " %-16s - %s\n" "KazeSU Source" "${CR_KSU_SOURCE_MODE} (${CR_KSU_COMMIT:0:8})"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
-	printf " %-16s - %s\n" "KazeSU Code" "$KSU_VERSION"
 	printf " %-16s - %s\n" "KazeSU Code" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
