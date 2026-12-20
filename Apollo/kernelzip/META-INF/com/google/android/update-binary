@@ -1,4 +1,3 @@
-
 #!/sbin/sh
 # Copyright 2020-2022 © corsicanu
 # Licensed under CC BY-NC-SA 4.0
@@ -26,15 +25,21 @@ case "$device_info" in
     *) device="" ;;
 esac
 
-if [ "$2" = "0" ]; then
-    OUTFD="/dev/null"
-else
-    OUTFD="/proc/self/fd/$2"
-fi
+# Recovery output pipe ($2). Fall back to /dev/null if it is missing or invalid.
+case "$2" in
+    ""|0|*[!0-9]*) OUTFD="/dev/null" ;;
+    *) OUTFD="/proc/self/fd/$2" ;;
+esac
 
+ZIP=$3
 
+# Helper functions must be defined before they are first used.
 ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
+}
+
+set_progress() {
+    printf 'set_progress %s\n' "$1" > "$OUTFD"
 }
 
 abort_install() {
@@ -47,55 +52,58 @@ abort_install() {
     exit 1
 }
 
-ZIP=$3
-[ -n "$ZIP" ] && [ -f "$ZIP" ] || {
-    OUTFD="/dev/null"
-    abort_install "Installer ZIP was not provided or cannot be accessed."
-}
-
-
-set_progress() {
-    printf 'set_progress %s\n' "$1" > "$OUTFD"
-}
-
+[ -n "$ZIP" ] && [ -f "$ZIP" ] || abort_install "Installer ZIP was not provided or cannot be accessed."
 
 INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
 [ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
 
 LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
-CR_NAME=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_NAME=//p' | head -n 1)
-CR_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_VERSION=//p' | head -n 1)
-RELEASE_DISPLAY=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_DISPLAY=//p' | head -n 1)
+RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_VERSION=//p' | head -n 1)
+KSU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
+SUSFS_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SUSFS_VERSION=//p' | head -n 1)
+SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head -n 1)
+
 [ -n "$LINUX_VERSION" ] || abort_install "Kernel version information is missing."
-[ -n "$CR_NAME" ] || abort_install "Kernel name information is missing."
-[ -n "$CR_VERSION" ] || abort_install "Release version information is missing."
-[ -n "$RELEASE_DISPLAY" ] || abort_install "Release display information is missing."
+[ -n "$RELEASE_VERSION" ] || abort_install "Release version information is missing."
 [ -n "$KSU_VERSION" ] || abort_install "KazeSU version information is missing."
+
+RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Dd][Ss]-[Aa][Cc][Kk]-[Vv]\([0-9][0-9.]*\).*/v\1/p')
+[ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Vv]\([0-9][0-9.]*\).*$/v\1/p')
+[ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY="$RELEASE_VERSION"
 
 
 set_progress 0.10
 
 ui_print " "
-ui_print "=================================================="
-ui_print " New $RELEASE_DISPLAY for Exynos 9810"
+ui_print "==================================================="
+ui_print " New DS-ACK-$RELEASE_DISPLAY Kernel for Exynos 9810"
+ui_print " KazeSU and SUSFS Integrated"
 ui_print " By kapilxda"
-ui_print " Supported Models SM-G960F / SM-G965F / SM-N960F"
-ui_print "=================================================="
+ui_print "==================================================="
+
+ui_print " "
+ui_print "==================================================="
+ui_print " Supported Only International Models"
+ui_print " SM-G960F / SM-G965F / SM-N960F"
+ui_print "==================================================="
 ui_print " "
 
 case "$device" in
     *G960F*)
         DEVICE_NAME="Samsung Galaxy S9"
+        DEVICE_CODENAME="starlte"
         DEVICE_MODEL="SM-G960F"
         DEVICE_VARIANT="G960F"
         ;;
     *G965F*)
         DEVICE_NAME="Samsung Galaxy S9+"
+        DEVICE_CODENAME="star2lte"
         DEVICE_MODEL="SM-G965F"
         DEVICE_VARIANT="G965F"
         ;;
     *N960F*)
         DEVICE_NAME="Samsung Galaxy Note9"
+        DEVICE_CODENAME="crownlte"
         DEVICE_MODEL="SM-N960F"
         DEVICE_VARIANT="N960F"
         ;;
@@ -106,13 +114,19 @@ case "$device" in
         ;;
 esac
 
-ui_print "- Device : $DEVICE_NAME"
-ui_print "- Model  : $DEVICE_MODEL"
+BOOTLOADER=$(getprop ro.bootloader 2>/dev/null)
+[ -z "$BOOTLOADER" ] && BOOTLOADER=$(getprop ro.boot.bootloader 2>/dev/null)
+
+ui_print "- Device     : $DEVICE_NAME ($DEVICE_CODENAME)"
+ui_print "- Model      : $DEVICE_MODEL"
+ui_print "- Platform   : Exynos 9810 (arm64)"
+[ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
 ui_print " "
+
 ui_print "Installation Details"
 ui_print " "
 ui_print "- Kernel Version  : $LINUX_VERSION"
-ui_print "- Release Version : $CR_VERSION"
+ui_print "- Release Version : $RELEASE_DISPLAY"
 ui_print "- KazeSU Version  : $KSU_VERSION"
 ui_print "- SUSFS Version   : $SUSFS_VERSION"
 ui_print "- SELinux Status  : $SELINUX_MODE"
@@ -217,9 +231,7 @@ ui_print "- Cleaning temporary files..."
 rm -rf /tmp/floyd /tmp/floydKernel
 
 ui_print " "
-
-ui_print "Installation successful!"
-
+ui_print "Kernel Installed successfully"
 ui_print " "
 ui_print "Reboot"
 ui_print " "
