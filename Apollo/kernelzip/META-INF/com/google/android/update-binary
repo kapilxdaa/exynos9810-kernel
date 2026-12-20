@@ -37,7 +37,6 @@ ZIP=$3
     OUTFD="/dev/null"
     abort_install "Installer ZIP was not provided or cannot be accessed."
 }
-INSTALL_DATE=$(date +%d%m%y)
 
 ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
@@ -231,11 +230,7 @@ rm -rf /tmp/floyd /tmp/floydKernel
 
 ui_print " "
 
-if [ "$HAS_SUSFS" = "1" ]; then
-    ui_print "${RELEASE_VERSION}-${INSTALL_DATE}-KazeSU-SUSFS Installed successfully"
-else
-    ui_print "${RELEASE_VERSION}-${INSTALL_DATE}-KazeSU Installed successfully"
-fi
+ui_print "Installation successful!"
 
 ui_print " "
 ui_print "Reboot"
