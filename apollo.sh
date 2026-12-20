@@ -831,9 +831,12 @@ PACK_KERNEL_ZIP()
 		# Embed build metadata for the recovery installer; values come from this build.
 		KSU_GIT_TAG=$CR_KSU_TAG
 		LINUX_VERSION=$(make -s kernelversion 2>/dev/null || echo unknown)
+		RELEASE_DISPLAY="${CR_NAME}-${CR_VERSION}"
 		{
 			printf 'LINUX_VERSION=%s\n' "$LINUX_VERSION"
-			printf 'RELEASE_VERSION=%s\n' "$zver"
+			printf 'CR_NAME=%s\n' "$CR_NAME"
+			printf 'CR_VERSION=%s\n' "$CR_VERSION"
+			printf 'RELEASE_DISPLAY=%s\n' "$RELEASE_DISPLAY"
 			printf 'KSU_VERSION=%s\n' "$KSU_GIT_TAG"
 			if [ "$SUSFS_DETECTED" = "y" ]; then
 				printf 'SUSFS_VERSION=%s\n' "$SUSFS_VERSION"
