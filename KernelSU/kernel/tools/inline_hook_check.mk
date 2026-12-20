@@ -19,8 +19,8 @@ endef
 # Legacy manual-hook guards may coexist with separate CONFIG_KSU_SUSFS call sites.
 # Only warn when a file has a manual-hook guard but no SUSFS-specific hook path.
 define check_ksu_manual_guard
-    ifeq ($(shell grep -wq "CONFIG_KSU_MANUAL_HOOK" $(1) && ! grep -wq "CONFIG_KSU_SUSFS" $(1); echo $$?),0)
-        $(info -- $(REPO_NAME)/susfs_inline: WARNING: Manual-hook guard found without a SUSFS-specific path in $(1).)
+    ifeq ($$$$(shell grep -wq "CONFIG_KSU_MANUAL_HOOK" $(1) && ! grep -wq "CONFIG_KSU_SUSFS" $(1); echo $$$$$$$$?),0)
+        $$$$(info -- $$$$(REPO_NAME)/susfs_inline: WARNING: Manual-hook guard found without a SUSFS-specific path in $(1).)
         MANUAL_GUARD_FOUND := 1
     endif
 endef
