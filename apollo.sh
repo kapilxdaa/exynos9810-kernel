@@ -51,7 +51,7 @@ CR_JOBS=$(nproc --all)
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
 # Current Date
-CR_DATE=${CR_BUILD_DATE:-$(date +%d%m%Y)}
+CR_DATE=${CR_BUILD_DATE:-$(date +%d.%m.%Y)}
 CR_BUILD_RUN_NUMBER=${CR_BUILD_RUN_NUMBER:-0}
 if ! [[ "$CR_BUILD_RUN_NUMBER" =~ ^[0-9]+$ ]]; then
 	echo "ERROR: CR_BUILD_RUN_NUMBER must be numeric."
@@ -82,7 +82,12 @@ CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
 
-# Fixed Build Settings (Enforcing + KazeSU; SUSFS auto-detected when present)
+# SELinux mode is selected by workflow; default to Enforcing.
+CR_SELINUX_MODE=${CR_SELINUX_MODE:-enforcing}
+case "$CR_SELINUX_MODE" in
+	enforcing|permissive) ;;
+	*) echo "ERROR: CR_SELINUX_MODE must be enforcing or permissive."; exit 1 ;;
+esac
 CR_SELINUX="2"
 CR_KSU="y"
 CR_MKZIP="n"
@@ -329,9 +334,9 @@ BUILD_OPTIONS()
 	echo "----------------------------------------------"
 	printf " %-16s - %s\n" "Kernel" "$CR_IMAGE_NAME"
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
-	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
+	printf " %-16s - %s\n" "Compiler" "Google Clang 20.0.0-r547379"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
+	printf " %-16s - %s\n" "SELinux" "$SELINUX_DISPLAY"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -363,7 +368,7 @@ BUILD_GENERATE_CONFIG()
 	echo " Apollo	- $CR_CONFIG_APOLLO "
 	cat "$CR_DEFCONFIG/$CR_CONFIG_APOLLO" >> "$CR_DEFCONFIG/tmp_defconfig"
 
-	echo " Building SELinux Enforcing Kernel"
+	echo " Building SELinux $CR_SELINUX_MODE Kernel"
 
 	echo " Verifying pinned KazeSU integration"
 	if [ ! -f "$CR_DIR/KernelSU/kernel/Kbuild" ] || [ ! -f "$CR_DIR/KernelSU/kernel/Kconfig" ]; then
@@ -568,9 +573,9 @@ BUILD_OUT()
 	echo "----------------------------------------------"
 	printf " %-16s - %s\n" "Kernel" "$CR_IMAGE_NAME"
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
-	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
+	printf " %-16s - %s\n" "Compiler" "Google Clang 20.0.0-r547379"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
+	printf " %-16s - %s\n" "SELinux" "$SELINUX_DISPLAY"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -591,11 +596,19 @@ BUILD_ZIMAGE()
 	echo " "
 	echo "Building zImage for $CR_VARIANT"
 	CR_PHONE_VERSION_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE-KazeSU
+	if [ "$SUSFS_DETECTED" = "y" ]; then
+		CR_PHONE_VERSION_NAME=$CR_PHONE_VERSION_NAME-SUSFS
+	fi
 	export LOCALVERSION=-$CR_PHONE_VERSION_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
 	# Enforce SELinux while retaining runtime setenforce support for root managers.
 	scripts/config --file .config --enable SECURITY_SELINUX --enable SECURITY_SELINUX_DEVELOP --disable SECURITY_SELINUX_BOOTPARAM --disable SECURITY_SELINUX_DISABLE
+	if [ "$CR_SELINUX_MODE" = "permissive" ]; then
+		scripts/config --file .config --enable ALWAYS_PERMISSIVE
+	else
+		scripts/config --file .config --disable ALWAYS_PERMISSIVE
+	fi
 	scripts/config --file .config --enable KSU
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		scripts/config --file .config --enable KSU_SUSFS --disable KSU_MANUAL_HOOK
@@ -613,6 +626,13 @@ BUILD_ZIMAGE()
 	grep -qx 'CONFIG_SECURITY_SELINUX=y' .config
 	grep -qx 'CONFIG_DEFAULT_SECURITY_SELINUX=y' .config
 	grep -qx 'CONFIG_SECURITY_SELINUX_DEVELOP=y' .config
+	if [ "$CR_SELINUX_MODE" = "permissive" ]; then
+		grep -qx 'CONFIG_ALWAYS_PERMISSIVE=y' .config
+		SELINUX_DISPLAY="Permissive"
+	else
+		! grep -qx 'CONFIG_ALWAYS_PERMISSIVE=y' .config
+		SELINUX_DISPLAY="Enforcing"
+	fi
 	! grep -qx 'CONFIG_SECURITY_SELINUX_BOOTPARAM=y' .config
 	! grep -qx 'CONFIG_SECURITY_SELINUX_DISABLE=y' .config
 	if [ "$SUSFS_DETECTED" = "y" ]; then
@@ -716,8 +736,8 @@ BUILD()
 	BUILD_CLEAN
 	BUILD_IMAGE_NAME
 	BUILD_GENERATE_CONFIG
-	BUILD_OPTIONS
 	BUILD_ZIMAGE
+	BUILD_OPTIONS
 	BUILD_DTB
 	if [ "$CR_MKZIP" = "y" ]; then
 		echo " Start Build ZIP Process "
@@ -732,7 +752,7 @@ BUILD()
 BUILD_ALL()
 {
 	echo "----------------------------------------------"
-	echo " Compiling ALL International targets (Enforcing + KazeSU)"
+	echo " Compiling ALL International targets ($CR_SELINUX_MODE + KazeSU)"
 	CR_MKZIP="y"
 	CR_ALL_DEVICES="y"
 
@@ -764,7 +784,7 @@ BUILD_DEBUG()
 	CR_MKZIP="n"
 	echo " DEBUG : Variant  : $CR_VARIANT_G965F"
 	echo " DEBUG : Compiler : Google Clang 20.0.0-r547379"
-	echo " DEBUG : SELinux  : Enforcing"
+	echo " DEBUG : SELinux  : $CR_SELINUX_MODE"
 	echo " DEBUG : KazeSU  : Enabled"
 	echo " DEBUG : Clean    : $CR_CLEAN"
 	echo "----------------------------------------------"
@@ -823,7 +843,7 @@ PACK_KERNEL_ZIP()
 			else
 				printf 'SUSFS_VERSION=Disabled\n'
 			fi
-			printf 'SELINUX=Enforcing\n'
+			printf 'SELINUX=%s\n' "$SELINUX_DISPLAY"
 		} > "$CR_OUTZIP/floyd/installer-info"
 		if [ ! -e "$CR_KERNEL" ] || [ ! -e "$CR_DTB" ]; then
 			echo " Kernel or DTB not found! Abort "
@@ -869,7 +889,7 @@ PACK_KERNEL_ZIP()
 [ -t 1 ] && clear
 echo "----------------------------------------------"
 echo "$CR_NAME $CR_VERSION Build Script by @kapilxda"
-echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: Enforcing | Root: KazeSU"
+echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: $CR_SELINUX_MODE | Root: KazeSU"
 
 if [ "$1" = "-d" ]; then
 	BUILD_DEBUG
