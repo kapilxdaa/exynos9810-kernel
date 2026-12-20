@@ -176,19 +176,18 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/kernel-output"
 
-          if [[ -s include/linux/susfs.h && -s fs/susfs.c ]]; then
-            SUSFS_VERSION="$(awk -F '"' '/^#define SUSFS_VERSION / { print $2; exit }' include/linux/susfs.h)"
-            if [[ -z "$SUSFS_VERSION" ]]; then
-              echo "ERROR: SUSFS source exists but has no SUSFS_VERSION."
-              exit 1
-            fi
-            EXPECT_SUSFS="yes"
-            echo "Detected SUSFS version: $SUSFS_VERSION"
-          else
-            EXPECT_SUSFS="no"
-            SUSFS_VERSION=""
-            echo "SUSFS not present in source."
+          if [[ ! -s include/linux/susfs.h || ! -s fs/susfs.c ]]; then
+            echo "ERROR: SUSFS v2.3.0 source is mandatory; required source files are missing."
+            exit 1
           fi
+
+          SUSFS_VERSION="$(awk -F '"' '/^[[:space:]]*#define[[:space:]]+SUSFS_VERSION[[:space:]]+"/ { print $2; exit }' include/linux/susfs.h)"
+          if [[ "$SUSFS_VERSION" != "v2.3.0" ]]; then
+            echo "ERROR: Expected SUSFS v2.3.0, found '${SUSFS_VERSION:-missing}'."
+            exit 1
+          fi
+          EXPECT_SUSFS="yes"
+          echo "Verified mandatory SUSFS version: $SUSFS_VERSION"
 
           if [[ "$DEVICE_INPUT" == "All 3 Devices (Single Flashable ZIP)" ]]; then
             mapfile -t outputs < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' | sort)
