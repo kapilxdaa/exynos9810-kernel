@@ -602,7 +602,7 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_PHONE_VERSION_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
-	# Enforce SELinux while retaining runtime setenforce support for root managers.
+	# Apply the selected SELinux mode while retaining runtime setenforce support.
 	scripts/config --file .config --enable SECURITY_SELINUX --enable SECURITY_SELINUX_DEVELOP --disable SECURITY_SELINUX_BOOTPARAM --disable SECURITY_SELINUX_DISABLE
 	if [ "$CR_SELINUX_MODE" = "permissive" ]; then
 		scripts/config --file .config --enable ALWAYS_PERMISSIVE
