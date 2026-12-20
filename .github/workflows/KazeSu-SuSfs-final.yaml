@@ -97,16 +97,24 @@ jobs:
             "Latest")
               KAZESU_DIR="$RUNNER_TEMP/KazeSU-latest"
               rm -rf "$KAZESU_DIR"
-              git clone --depth=1 --filter=blob:none --sparse https://github.com/KazeSU/KazeSU.git "$KAZESU_DIR"
-              git -C "$KAZESU_DIR" sparse-checkout set kernel
-              test -s "$KAZESU_DIR/kernel/Kbuild"
-              KAZESU_COMMIT="$(git -C "$KAZESU_DIR" rev-parse HEAD)"
-              KAZESU_TAG="$(git -C "$KAZESU_DIR" describe --tags --always 2>/dev/null || git -C "$KAZESU_DIR" rev-parse --short HEAD)"
-              rm -rf KernelSU/kernel
-              mkdir -p KernelSU
-              cp -a "$KAZESU_DIR/kernel" KernelSU/kernel
-              printf 'SOURCE=Latest\nCOMMIT=%s\nTAG=%s\nUPSTREAM=https://github.com/KazeSU/KazeSU.git\n' "$KAZESU_COMMIT" "$KAZESU_TAG" > KernelSU/KAZESU_SOURCE.lock
-              KAZESU_MODE="latest"
+              if git clone --depth=1 --filter=blob:none --sparse https://github.com/KazeSU/KazeSU.git "$KAZESU_DIR" && \\
+                 git -C "$KAZESU_DIR" sparse-checkout set kernel && \\
+                 test -s "$KAZESU_DIR/kernel/Kbuild"; then
+                KAZESU_COMMIT="$(git -C "$KAZESU_DIR" rev-parse HEAD)"
+                KAZESU_TAG="$(git -C "$KAZESU_DIR" describe --tags --always 2>/dev/null || git -C "$KAZESU_DIR" rev-parse --short HEAD)"
+                rm -rf KernelSU/kernel
+                mkdir -p KernelSU
+                cp -a "$KAZESU_DIR/kernel" KernelSU/kernel
+                printf 'SOURCE=Latest\nCOMMIT=%s\nTAG=%s\nUPSTREAM=https://github.com/KazeSU/KazeSU.git\n' "$KAZESU_COMMIT" "$KAZESU_TAG" > KernelSU/KAZESU_SOURCE.lock
+                KAZESU_MODE="latest"
+              else
+                echo "WARNING: Latest KazeSU could not be fetched; falling back to the fixed snapshot."
+                test -s KernelSU/kernel/Kbuild
+                grep -qx "COMMIT=$KAZESU_FIXED_COMMIT" KernelSU/KAZESU_SOURCE.lock
+                KAZESU_COMMIT="$KAZESU_FIXED_COMMIT"
+                KAZESU_TAG="v4.3.0"
+                KAZESU_MODE="fixed"
+              fi
               ;;
             *) echo "ERROR: Unknown KazeSU source selection: $KAZESU_SOURCE_INPUT"; exit 1 ;;
           esac
