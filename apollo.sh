@@ -105,7 +105,7 @@ DEFAULT_TARGET=2   # star2lte (Galaxy S9+)
 DEFAULT_CLEAN=n    # dirty
 #####################################################
 
-# Detect SUSFS from the checked-out source. SUSFS is optional.
+# Require and validate the checked-in SUSFS source and KazeSU backend.
 DETECT_SUSFS()
 {
 	local version_file="$CR_DIR/include/linux/susfs.h"
@@ -119,9 +119,9 @@ DETECT_SUSFS()
 	[ -s "$version_file" ] && has_header="y"
 	[ -s "$susfs_impl" ] && has_impl="y"
 
-	if [ "$has_header" = "n" ] && [ "$has_impl" = "n" ]; then
-		echo "SUSFS not found in this source branch; building KazeSU without SUSFS."
-		return 0
+	if [ "$has_header" != "y" ] || [ "$has_impl" != "y" ]; then
+		echo "ERROR: SUSFS v2.3.0 is mandatory, but include/linux/susfs.h or fs/susfs.c is missing."
+		exit 1
 	fi
 
 	if [ "$has_header" != "y" ] || [ "$has_impl" != "y" ]; then
@@ -145,6 +145,12 @@ DETECT_SUSFS()
 	fi
 	if [ "$SUSFS_VERSION" != "$SUSFS_EXPECTED_VERSION" ]; then
 		echo "ERROR: SUSFS version mismatch. Expected $SUSFS_EXPECTED_VERSION (upstream base $SUSFS_SOURCE_COMMIT), found $SUSFS_VERSION."
+		exit 1
+	fi
+	local kazesu_commit
+	kazesu_commit=$(git -C "$CR_DIR/KernelSU" rev-parse HEAD 2>/dev/null || true)
+	if [ "$kazesu_commit" != "$CR_KSU_PIN" ]; then
+		echo "ERROR: KazeSU submodule commit mismatch. Expected $CR_KSU_PIN, found ${kazesu_commit:-missing}."
 		exit 1
 	fi
 	echo "Verified SUSFS $SUSFS_VERSION (upstream Linux 4.9 port commit: $SUSFS_SOURCE_COMMIT)"
@@ -180,6 +186,11 @@ DETECT_SUSFS()
 
 
 	local required_files=(
+		"$CR_DIR/KernelSU/kernel/Kconfig"
+		"$CR_DIR/KernelSU/kernel/core/init.c"
+		"$CR_DIR/KernelSU/kernel/selinux/selinux.c"
+		"$CR_DIR/KernelSU/kernel/supercall/supercall.c"
+		"$CR_DIR/KernelSU/kernel/supercall/dispatch.c"
 		"$CR_DIR/include/linux/susfs_def.h"
 		"$CR_DIR/fs/stat.c"
 		"$CR_DIR/fs/statfs.c"
@@ -207,6 +218,11 @@ DETECT_SUSFS()
 	done
 
 	local checks=(
+		"KernelSU/kernel/Kconfig:config KSU_SUSFS"
+		"KernelSU/kernel/core/init.c:susfs_init();"
+		"KernelSU/kernel/selinux/selinux.c:susfs_is_current_ksu_domain"
+		"KernelSU/kernel/supercall/supercall.c:SUSFS_MAGIC"
+		"KernelSU/kernel/supercall/dispatch.c:ksu_handle_susfs_cmd"
 		"fs/readdir.c:susfs_is_inode_sus_path"
 		"fs/compat.c:susfs_is_inode_sus_path"
 		"fs/stat.c:susfs_sus_kstat_spoof_generic_fillattr"
