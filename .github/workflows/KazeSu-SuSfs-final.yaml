@@ -97,8 +97,8 @@ jobs:
             "Latest")
               KAZESU_DIR="$RUNNER_TEMP/KazeSU-latest"
               rm -rf "$KAZESU_DIR"
-              if git clone --depth=1 --filter=blob:none --sparse https://github.com/KazeSU/KazeSU.git "$KAZESU_DIR" && \\
-                 git -C "$KAZESU_DIR" sparse-checkout set kernel && \\
+              if git clone --depth=1 --filter=blob:none --sparse https://github.com/KazeSU/KazeSU.git "$KAZESU_DIR" && \
+                 git -C "$KAZESU_DIR" sparse-checkout set kernel && \
                  test -s "$KAZESU_DIR/kernel/Kbuild"; then
                 KAZESU_COMMIT="$(git -C "$KAZESU_DIR" rev-parse HEAD)"
                 KAZESU_TAG="$(git -C "$KAZESU_DIR" describe --tags --always 2>/dev/null || git -C "$KAZESU_DIR" rev-parse --short HEAD)"
