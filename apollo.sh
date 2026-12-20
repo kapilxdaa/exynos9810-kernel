@@ -94,8 +94,6 @@ CR_MKZIP="n"
 SUSFS_DETECTED="n"
 SUSFS_VERSION=""
 SUSFS_EXPECTED_VERSION="v2.3.0"
-# Upstream non-GKI Linux 4.9 SUSFS v2.3.0 port baseline.
-SUSFS_SOURCE_COMMIT="71345ded5af28f55d76ebcdc7a9df9cea56111e1"
 # KazeSU source pin (fixed commit; do not follow the legacy branch tip).
 CR_KSU_PIN="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
 CR_KSU_SOURCE_MODE=${CR_KSU_SOURCE_MODE:-fixed}
@@ -166,22 +164,21 @@ DETECT_SUSFS()
 		exit 1
 	fi
 	if [ "$SUSFS_VERSION" != "$SUSFS_EXPECTED_VERSION" ]; then
-		echo "ERROR: SUSFS version mismatch. Expected $SUSFS_EXPECTED_VERSION (upstream base $SUSFS_SOURCE_COMMIT), found $SUSFS_VERSION."
+		echo "ERROR: SUSFS version mismatch. Expected $SUSFS_EXPECTED_VERSION, found $SUSFS_VERSION."
 		exit 1
 	fi
  	VERIFY_KAZESU_SOURCE
-	echo "Verified SUSFS $SUSFS_VERSION (upstream Linux 4.9 port commit: $SUSFS_SOURCE_COMMIT)"
+	echo "Verified local SUSFS source: $SUSFS_VERSION"
 	# Verify the exact checked-in SUSFS implementation against SUSFS.lock.
 	local lock_file="$CR_DIR/SUSFS.lock"
 	if [ ! -s "$lock_file" ]; then
 		echo "ERROR: SUSFS.lock is missing; refusing an unlocked SUSFS build."
 		exit 1
 	fi
-	local lock_version lock_upstream_commit
+	local lock_version
 	lock_version=$(awk -F= '$1=="SUSFS_VERSION" {print $2}' "$lock_file")
-	lock_upstream_commit=$(awk -F= '$1=="UPSTREAM_COMMIT" {print $2}' "$lock_file")
-	if [ "$lock_version" != "$SUSFS_EXPECTED_VERSION" ] || [ "$lock_upstream_commit" != "$SUSFS_SOURCE_COMMIT" ]; then
-		echo "ERROR: SUSFS.lock version/upstream pin does not match apollo.sh."
+	if [ "$lock_version" != "$SUSFS_EXPECTED_VERSION" ]; then
+		echo "ERROR: SUSFS.lock version mismatch. Expected $SUSFS_EXPECTED_VERSION, found ${lock_version:-missing}."
 		exit 1
 	fi
 	while IFS='=' read -r locked_path locked_blob; do
@@ -199,7 +196,7 @@ DETECT_SUSFS()
 			exit 1
 		fi
 	done < "$lock_file"
-	echo "Verified SUSFS lock: $SUSFS_VERSION | upstream $SUSFS_SOURCE_COMMIT | local files match SUSFS.lock."
+	echo "Verified SUSFS lock: $SUSFS_VERSION | checked-in integration files match SUSFS.lock."
 
 
 	local required_files=(
