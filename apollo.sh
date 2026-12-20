@@ -387,6 +387,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "KazeSU Source" "${CR_KSU_SOURCE_MODE} (${CR_KSU_COMMIT:0:8})"
 	printf " %-16s - %s\n" "KazeSU Version" "${CR_KSU_TAG:-unknown}"
 	printf " %-16s - %s\n" "KazeSU Code" "$KSU_VERSION"
+	printf " %-16s - %s\n" "KazeSU Code" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
