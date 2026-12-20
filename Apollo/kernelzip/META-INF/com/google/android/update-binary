@@ -32,11 +32,6 @@ else
     OUTFD="/proc/self/fd/$2"
 fi
 
-ZIP=$3
-[ -n "$ZIP" ] && [ -f "$ZIP" ] || {
-    OUTFD="/dev/null"
-    abort_install "Installer ZIP was not provided or cannot be accessed."
-}
 
 ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
@@ -50,6 +45,12 @@ abort_install() {
     ui_print "Please check recovery logs."
     ui_print " "
     exit 1
+}
+
+ZIP=$3
+[ -n "$ZIP" ] && [ -f "$ZIP" ] || {
+    OUTFD="/dev/null"
+    abort_install "Installer ZIP was not provided or cannot be accessed."
 }
 
 
