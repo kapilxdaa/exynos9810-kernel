@@ -213,6 +213,9 @@ static int __init enforcing_setup(char *str)
 // [ SEC_SELINUX_PORTING_COMMON
 #ifdef CONFIG_ALWAYS_ENFORCE
 		selinux_enforcing = 1;
+#elif defined(CONFIG_ALWAYS_PERMISSIVE)
+		/* Keep permissive mode even if the boot command line requests enforcing. */
+		selinux_enforcing = 0;
 #else
 		selinux_enforcing = enforcing ? 1 : 0;
 #endif
@@ -7753,6 +7756,9 @@ static __init int selinux_init(void)
 // [ SEC_SELINUX_PORTING_COMMON
 #ifdef CONFIG_ALWAYS_ENFORCE
 		selinux_enforcing = 1;
+#elif defined(CONFIG_ALWAYS_PERMISSIVE)
+		/* Confirm the selected build mode before reporting the initial state. */
+		selinux_enforcing = 0;
 #endif
 // ] SEC_SELINUX_PORTING_COMMON
 	if (selinux_enforcing)
