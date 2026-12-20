@@ -42,10 +42,6 @@ ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
 }
 
-set_progress() {
-    printf 'set_progress %s\n' "$1" > "$OUTFD"
-}
-
 abort_install() {
     rm -rf /tmp/floyd /tmp/floydKernel
     ui_print " "
@@ -55,6 +51,12 @@ abort_install() {
     ui_print " "
     exit 1
 }
+
+
+set_progress() {
+    printf 'set_progress %s\n' "$1" > "$OUTFD"
+}
+
 
 INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
 [ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
