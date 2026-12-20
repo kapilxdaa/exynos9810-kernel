@@ -58,7 +58,7 @@ INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
 [ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
 
 LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
-RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^RELEASE_VERSION=//p' | head -n 1)
+RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_VERSION=//p' | head -n 1)
 KSU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
 SUSFS_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SUSFS_VERSION=//p' | head -n 1)
 SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head -n 1)
