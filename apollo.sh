@@ -551,7 +551,7 @@ EOF
 		zver=$zver-SUSFS
 	fi
 	CR_ARTIFACT_NAME=$CR_IMAGE_NAME-R$CR_BUILD_RUN_NUMBER
-	zver=$zver-R$CR_BUILD_RUN_NUMBER
+	CR_ZIP_NAME=$zver-R$CR_BUILD_RUN_NUMBER
 
 	echo " $CR_VARIANT config generated "
 	echo " "
@@ -871,16 +871,16 @@ PACK_KERNEL_ZIP()
 
 	# Final kernel build (N960F / crownlte)
 	if [ "$CR_TARGET" = "3" ]; then
-		echo " Generating ZIP Package for $zver"
+		echo " Generating ZIP Package for $CR_ZIP_NAME"
 		mkdir -p "$CR_PRODUCT"
 		sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
-		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
-		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
+		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$CR_ZIP_NAME.zip" *)
+		sizdz=$(du -k "$CR_PRODUCT/$CR_ZIP_NAME.zip" | cut -f1)
 		echo " "
 		echo "----------------------------------------------"
 		echo "$CR_NAME kernel build finished."
 		echo "Compiled Package Size = $sizdz Kb"
-		echo "$CR_PRODUCT/$zver.zip Ready"
+		echo "$CR_PRODUCT/$CR_ZIP_NAME.zip Ready"
 		echo "----------------------------------------------"
 	fi
 }
