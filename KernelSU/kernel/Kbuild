@@ -153,7 +153,7 @@ KSU_BRANCH_NAME := vendored
 ifeq ($(strip $(KSU_LOCAL_VERSION)),)
 $(error KazeSU source lock does not contain LOCAL_VERSION)
 endif
-ifneq ($(shell printf '%s\n' '$(KSU_LOCAL_VERSION)' | grep -Eq '^[0-9]+$' || echo invalid),)
+ifneq ($(shell printf '%s' '$(KSU_LOCAL_VERSION)' | tr -d '0-9'),)
 $(error KazeSU source lock LOCAL_VERSION must be numeric)
 endif
 ifeq ($(strip $(KSU_TAG_NAME)),)
