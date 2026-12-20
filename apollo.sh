@@ -837,6 +837,7 @@ PACK_KERNEL_ZIP()
 			printf 'CR_NAME=%s\n' "$CR_NAME"
 			printf 'CR_VERSION=%s\n' "$CR_VERSION"
 			printf 'RELEASE_DISPLAY=%s\n' "$RELEASE_DISPLAY"
+			printf 'BUILD_DATE=%s\n' "$CR_DATE"
 			printf 'KSU_VERSION=%s\n' "$KSU_GIT_TAG"
 			if [ "$SUSFS_DETECTED" = "y" ]; then
 				printf 'SUSFS_VERSION=%s\n' "$SUSFS_VERSION"
