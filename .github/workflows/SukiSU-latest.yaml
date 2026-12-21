@@ -183,12 +183,23 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
-            expected_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-SukiSU"
+            generated_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.zip"
+
+            expected_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected all-device ZIP $expected_name, got $file_name."
+
+            if [[ "$file_name" != "$generated_name" ]]; then
+              echo "ERROR: Expected original all-device ZIP $generated_name, got $file_name."
               exit 1
+            fi
+            if [[ "$file_name" != "$expected_name" ]]; then
+              renamed_path="Apollo/Product/$expected_name"
+              mv -- "$file_path" "$renamed_path"
+              file_path="$renamed_path"
+              file_name="$expected_name"
             fi
             unzip -t "$file_path"
 
@@ -240,8 +251,8 @@ jobs:
 
           print("Verified one flashable ZIP containing G960F, G965F and N960F payloads.")
           PY
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
-              echo "ERROR: SUSFS is present but the ZIP filename has no SUSFS suffix."
+            if [[ "$file_name" != *"-$SELINUX_INPUT-SukiSU-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
+              echo "ERROR: All-device ZIP filename is missing the selected SELinux mode or SUSFS suffix."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
