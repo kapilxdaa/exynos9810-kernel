@@ -204,6 +204,7 @@ jobs:
         shell: bash
         env:
           DEVICE_INPUT: ${{ inputs.device }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
           TZ: Asia/Kolkata
         run: |
@@ -233,11 +234,15 @@ jobs:
             file_name="$(basename "$file_path")"
             expected_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
-            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected all-device ZIP $expected_name, got $file_name."
+            original_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
+            expected_name="$expected_base-$SELINUX_INPUT-R$CR_BUILD_RUN_NUMBER.zip"
+            if [[ "$file_name" != "$original_name" ]]; then
+              echo "ERROR: Expected original all-device ZIP $original_name, got $file_name."
               exit 1
             fi
+            mv -- "$file_path" "Apollo/Product/$expected_name"
+            file_path="Apollo/Product/$expected_name"
+            file_name="$expected_name"
             unzip -t "$file_path"
 
             python3 - "$file_path" "$EXPECT_SUSFS" <<'PY'
@@ -288,8 +293,8 @@ jobs:
 
           print("Verified one flashable ZIP containing G960F, G965F and N960F payloads.")
           PY
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
-              echo "ERROR: SUSFS is present but the ZIP filename has no SUSFS suffix."
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-$SELINUX_INPUT-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
+              echo "ERROR: SUSFS or SELinux mode suffix is missing from the ZIP filename."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
@@ -314,13 +319,17 @@ jobs:
             esac
             expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
-            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected device IMG $expected_name, got $file_name."
+            original_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
+            expected_name="$expected_base-$SELINUX_INPUT-R$CR_BUILD_RUN_NUMBER.img"
+            if [[ "$file_name" != "$original_name" ]]; then
+              echo "ERROR: Expected original device IMG $original_name, got $file_name."
               exit 1
             fi
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
-              echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
+            mv -- "$file_path" "Apollo/Product/$expected_name"
+            file_path="Apollo/Product/$expected_name"
+            file_name="$expected_name"
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-$SELINUX_INPUT-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
+              echo "ERROR: SUSFS or SELinux mode suffix is missing from the IMG filename."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
