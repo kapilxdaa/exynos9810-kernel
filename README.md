@@ -1,74 +1,173 @@
-# DS-ACK Kernel for Exynos 9810
+# ⚡ DS-ACK Exynos9810 Kernel
 
-Custom Linux kernel for the **international Samsung Exynos 9810** devices, maintained in this repository.
+### A Custom Kernel for Samsung Galaxy S9 / S9+ / Note 9
 
-## Supported devices
+<p align="center">
+  <img src="https://img.shields.io/badge/Kernel-Linux%204.9.337-blue?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Android-16-green?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Root-KazeSU-purple?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/SUSFS-2.3.0-orange?style=for-the-badge" />
+</p>
 
-| Device | Model | Device codename |
+<p align="center">
+  <b>Performance • Stability • Root • SUSFS</b>
+</p>
+
+---
+
+## 📱 Supported Devices
+
+| Device | Model | Codename |
 |---|---|---|
-| Samsung Galaxy S9 | SM-G960F | `starlte` |
-| Samsung Galaxy S9+ | SM-G965F | `star2lte` |
-| Samsung Galaxy Note9 | SM-N960F | `crownlte` |
+| Samsung Galaxy S9 | SM-G960F | starlte |
+| Samsung Galaxy S9+ | SM-G965F | star2lte |
+| Samsung Galaxy Note 9 | SM-N960F | crownlte |
 
-**Only the international Exynos variants listed above are targeted.** Snapdragon variants and other device models are not supported by this build configuration.
+**Platform:** Samsung Exynos 9810 (Universal9810)
 
-## Kernel build details
+## 🔥 About
 
-| Component | Version / configuration |
+DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed for the Samsung Exynos 9810 device family.
+
+This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
+
+Designed for Android 16-based One UI environments, this kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
+
+## ⚙️ Kernel Information
+
+| Component | Details |
 |---|---|
-| Kernel release | DS-ACK V1.16 |
-| Root solution | KazeSU v4.3.0 (pinned source revision) |
-| SUSFS | v2.3.0, enabled only when the complete, verified SUSFS source integration is detected |
-| Compiler | Google Clang 20.0.0-r547379 |
-| SELinux | Enforcing or Permissive, selected at build time |
-| Build system | GitHub Actions |
+| Kernel Version | Linux 4.9.337 |
+| Kernel Base | DS-ACK V1.16 |
+| Architecture | ARM64 |
+| SoC | Samsung Exynos 9810 |
+| Android Target | Android 16 |
+| Root Solution | KazeSU v4.3.0 |
+| SUSFS | v2.3.0 |
+| Compiler | Google Clang 20.0.0 |
+| Toolchain Revision | R547379 |
+| SELinux | Enforcing |
 
-SUSFS is optional at source level. When SUSFS files are present, the build script validates the version, `SUSFS.lock` hashes, required source files, and integration markers before enabling its KazeSU backend. If SUSFS is not present, the build uses KazeSU manual hooks instead.
+## ✨ Features
 
-## Building with GitHub Actions
+- KazeSU kernel-based root integration.
+- SUSFS v2.3.0 support.
+- Multi-manager compatibility.
+- SELinux Enforcing support.
+- Android 16 / One UI compatibility target.
+- Support for all three Exynos9810 device variants.
+- Automatic device detection in the flashable installer.
+- Device-specific kernel image packaging.
+- Recovery flashable ZIP support.
+- Google Clang 20 toolchain.
+- Based on DS-ACK V1.16.
 
-Builds are started manually from the repository's **Actions** tab.
+## 🛡️ Root Management
 
-1. Open the **KazeSu-SuSfs-final** workflow.
-2. Select **Run workflow**.
-3. Enter the source branch to build (default: `DSACK-KazeSU`).
-4. Choose the target device/package:
-   - `S9 (G960F)`
-   - `S9+ (G965F)`
-   - `N9 (N960F)`
-   - `All 3 Devices (Single Flashable ZIP)`
-5. Select SELinux mode: **Enforcing** or **Permissive**.
-6. Select whether to perform a **Clean build**.
-7. Start the workflow and wait for the build and output validation steps to finish.
+**KazeSU**
 
-The workflow checks out the selected source branch and initializes its submodules. KazeSU is checked out at the pinned revision. Google Clang 20.0.0-r547379 is restored from the Actions cache when available; otherwise, the pinned toolchain archive is downloaded.
+KazeSU provides kernel-based root access and an integrated management experience.
 
-## Build artifacts
+- KazeSU v4.3.0
+- Kernel-level root implementation.
+- Manager-based root management.
+- Multi-manager support.
 
-Successful builds are uploaded as GitHub Actions artifacts. The workflow is configured to retain artifacts for **14 days**.
+**Manager:** [KazeSU Official Releases](https://github.com/KazeSU/KazeSU/releases)
 
-- A single-device selection produces a bootable `.img` artifact.
-- Selecting all three devices produces one flashable `.zip` package containing G960F, G965F, and N960F payloads.
+## 🧩 SUSFS Support
 
-Filenames include the kernel release, device/package identifier, build date, root/SUSFS suffixes when applicable, and GitHub Actions run number. Examples:
+SUSFS v2.3.0 is integrated into the kernel.
 
-```text
-DS-ACK-V1.16-G965F-20.12.2026-KazeSU-SUSFS-R123.img
-DS-ACK-V1.16-Exynos9810-20.12.2026-KazeSU-SUSFS-R123.zip
+SUSFS provides additional filesystem-related functionality for supported root environments.
+
+**Version:** 2.3.0
+
+## 📥 Installation
+
+### Method 1 — Recovery ZIP
+
+1. Download the ZIP matching your device.
+2. Reboot into a compatible custom recovery.
+3. Select the downloaded kernel ZIP.
+4. Flash the package.
+5. Reboot your device.
+6. Install the official KazeSU Manager if required.
+
+The installer automatically detects the supported device and selects the corresponding kernel image.
+
+### Method 2 — Kernel Image
+
+Advanced users can flash the device-specific `.img` file to the appropriate boot partition using a compatible flashing method.
+
+**Important:** Always verify your device model before flashing.
+
+## 📦 Downloads
+
+Visit the repository's Releases section for available builds:
+
+[GitHub Releases](https://github.com/kapilxdaa/exynos9810-kernel/releases)
+
+Build packages are provided for supported devices.
+
+## 🔍 Verify Installation
+
+After booting, you can verify the kernel through ADB:
+
+```bash
+adb shell uname -r
 ```
 
-The `-SUSFS` suffix is included only when SUSFS is detected in the source. The date is generated by the workflow using the `Asia/Kolkata` time zone. The run number is used in artifact filenames.
+Check the root version:
 
-## Important notes
+```bash
+adb shell su -v
+adb shell su -V
+```
 
-- Use only the package built for your exact supported model.
-- The all-device ZIP is intended for the three international models listed above; the installer performs device detection.
-- Enforcing and Permissive are build-time kernel configurations. Verify the selected mode in the build log before flashing.
-- Flashing a kernel carries risk. Keep a known-good recovery/firmware path available and understand your device's recovery procedure before proceeding.
-- This repository's build workflow and scripts are provided as-is. Review changes and build logs before using an artifact on a daily-use device.
+Check SUSFS messages:
 
-## Source and build script
+```bash
+adb shell su -c "dmesg | grep -i susfs"
+```
 
-- Build script: [`apollo.sh`](apollo.sh)
-- GitHub Actions: [Workflows](.github/workflows)
-- Repository: [kapilxdaa/exynos9810-kernel](https://github.com/kapilxdaa/exynos9810-kernel)
+## ⚠️ Disclaimer
+
+- Flash at your own risk.
+- This kernel is provided without any warranty.
+- Always keep a backup of your important data and a known-working boot image.
+- Use only the package intended for your device.
+- The developer is not responsible for bootloops, data loss, bricked devices or other damage resulting from improper installation.
+- Compatibility may vary depending on the ROM and firmware installed.
+
+## 🙏 Credits & Acknowledgements
+
+This project would not be possible without the work of the following developers and communities:
+
+- **Duhan (@duhansysl)** — DS-ACK kernel development and upstream work.
+- **AnanJaser1211** — Original Apollo kernel and build infrastructure.
+- **KazeSU Contributors** — KazeSU root solution.
+- **SUSFS Contributors** — SUSFS implementation and development.
+- **Exynos9810 Community** — Device support, development and contributions.
+
+### Source References
+
+- [Duhan – Exynos9810 Kernel](https://github.com/duhansysl/exynos9810-kernel)
+- [AnanJaser1211 – Apollo Kernel](https://github.com/ananjaser1211/Apollo)
+- [KazeSU](https://github.com/KazeSU/KazeSU)
+
+---
+
+## ⭐ Support Development
+
+If you find this project useful:
+
+- Star ⭐ this repository.
+- Report bugs through GitHub Issues.
+- Share feedback and compatibility reports.
+- Respect the original developers and their contributions.
+
+<p align="center">
+  <b>DS-ACK Exynos9810 Kernel</b><br/>
+  Built for the Exynos9810 community.
+</p>
