@@ -27,7 +27,7 @@ Designed for Android 16-based One UI environments, this kernel aims to extend th
 | Android Target | Android 16 (DuhanRom 5.3) | 
 | Root Solution | KazeSU v4.3.0 (35485/6) |
 | SUSFS | v2.3.0 |
-| Compiler | Google Clang 20.0.0 |
+| Compiler | Google Clang 20.0.0 (R547379) |
 | SELinux | Enforcing / Permissive |
 
 ## ✨ Features
@@ -37,7 +37,7 @@ Designed for Android 16-based One UI environments, this kernel aims to extend th
 - Multi-manager compatibility (BakaSU, OriginSU)
 - SELinux Enforcing/Permissive both support.
 - Android 16 / One UI compatibility target.
-- Support for all Three Exynos9810 International device variants.
+- Support for all three Exynos9810 International device variants.
 - Device-specific kernel image packaging.
 - Recovery flashable ZIP support.
 
@@ -57,11 +57,11 @@ KazeSU provides kernel-based root access and an integrated management experience
 ## 🧩 SUSFS Support
 
 SUSFS v2.3.0 is integrated into the kernel.
-SUSFS provides additional filesystem-related functionality for supported root environments.
+SUSFS is an addon root hiding framework for KernelSU. The userspace tool ksu_susfs and any KSU module using SUSFS require a SUSFS-patched kernel to work.
 
 ## 📥 Installation
 
-1. Download the ZIP from Releases .
+1. Download the ZIP from the Releases section .
 2. Reboot into a compatible custom recovery.
 3. Select the downloaded kernel ZIP.
 4. Flash the package.
