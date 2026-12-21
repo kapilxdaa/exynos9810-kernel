@@ -4,6 +4,11 @@
 <p align="center">   <b>Performance • Stability • Root • SUSFS</b> </p>
 
 ---
+## 🔥 About
+
+DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed by [duhan](https://github.com/duhansysl) for the Samsung Exynos 9810 device family.
+This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
+Designed for Android 16-based One UI environments, this kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
 
 ## 📱 Supported Devices
 
@@ -13,21 +18,13 @@
 | Samsung Galaxy S9+ | SM-G965F | star2lte |
 | Samsung Galaxy Note 9 | SM-N960F | crownlte |
 
-**Platform:** Samsung Exynos 9810 (Universal9810)
-
-## 🔥 About
-
-DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed by [duhan](https://github.com/duhansysl) for the Samsung Exynos 9810 device family.
-This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
-Designed for Android 16-based One UI environments, this kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
-
 ## ⚙️ Kernel Information
 
 | Component | Details |
 |---|---|
 | Kernel Version | Linux 4.9.337 |
 | Kernel Base | DS-ACK V1.16 |
-| Android Target | Android 16 |
+| Android Target | Android 16 (DuhanRom 5.3) | 
 | Root Solution | KazeSU v4.3.0 (35485/6) |
 | SUSFS | v2.3.0 |
 | Compiler | Google Clang 20.0.0 |
