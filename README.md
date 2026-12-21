@@ -1,14 +1,13 @@
-# ⚡ New DS-ACK V1.16 Exynos9810 Kernel
+<h1 align="center">⚡ New DS-ACK V1.16 Exynos9810 Kernel</h1>
  <p align="center"> <img src="https://img.shields.io/badge/Kernel-Linux%204.9.337-blue?style=for-the-badge" />   <img src="https://img.shields.io/badge/Architecture-ARM64-green?style=for-the-badge" />   <a href="https://github.com/KazeSU/KazeSU">     <img src="https://img.shields.io/badge/Root-KazeSU-purple?style=for-the-badge" />   </a>   <a href="https://github.com/wxx9248/susfs4ksu">     <img src="https://img.shields.io/badge/SUSFS-2.3.0-orange?style=for-the-badge" />   </a> </p>
-
-<p align="center">   <b>Performance • Stability • Root • SUSFS</b> </p>
 
 ---
 ## 🔥 About
 
-DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed by [duhan](https://github.com/duhansysl) for the Samsung Exynos 9810 device family.
-This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
-Designed for Android 16-based One UI environments, this kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
+- DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed by [duhan](https://github.com/duhansysl) for the Samsung Exynos 9810 device family.
+- This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
+- Designed for the Samsung Exynos 9810 device family, with Android 16 (DuhanROM 5.3) as the target environment. 
+- This kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
 
 ## 📱 Supported Devices
 
@@ -45,7 +44,7 @@ Designed for Android 16-based One UI environments, this kernel aims to extend th
 
 **KazeSU**
 
-KazeSU provides kernel-based root access and an integrated management experience.
+- KazeSU provides kernel-based root access and an integrated management experience.
 
 - KazeSU v4.3.0 (35485/6)
 - Kernel-level root implementation.
@@ -56,8 +55,8 @@ KazeSU provides kernel-based root access and an integrated management experience
 
 ## 🧩 SUSFS Support
 
-SUSFS v2.3.0 is integrated into the kernel.
-SUSFS is an addon root hiding framework for KernelSU. The userspace tool ksu_susfs and any KSU module using SUSFS require a SUSFS-patched kernel to work.
+- SUSFS v2.3.0 is integrated into the kernel.
+- SUSFS is an addon root hiding framework for KernelSU. The userspace tool ksu_susfs and any KSU module using SUSFS require a SUSFS-patched kernel to work.
 
 ## 📥 Installation
 
