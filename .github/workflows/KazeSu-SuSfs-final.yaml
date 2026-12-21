@@ -72,7 +72,7 @@ jobs:
           echo "Source branch exists: $SOURCE_BRANCH"
 
       - name: Checkout selected kernel source branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.source_branch }}
           fetch-depth: 1
@@ -134,7 +134,7 @@ jobs:
             unzip wget zip zlib1g-dev bsdiff
 
       - name: Restore Google Clang 20 cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/toolchains/clang-20.0.0-r547379
           key: exynos9810-google-clang-r547379-pinned-73e0cbd-v2
@@ -231,7 +231,7 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
-            expected_base="DS-ACK-V1.16-EXY9810-$CR_BUILD_DATE-KazeSU"
+            expected_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
             if [[ "$file_name" != "$expected_name" ]]; then
@@ -335,7 +335,7 @@ jobs:
           echo "Verified build output: $file_name"
 
       - name: Upload kernel artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ runner.temp }}/kernel-output/*
