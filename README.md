@@ -1,17 +1,7 @@
-# ⚡ DS-ACK Exynos9810 Kernel
+# ⚡ New DS-ACK V1.16 Exynos9810 Kernel
+ <p align="center"> <img src="https://img.shields.io/badge/Kernel-Linux%204.9.337-blue?style=for-the-badge" />   <img src="https://img.shields.io/badge/Architecture-ARM64-green?style=for-the-badge" />   <a href="https://github.com/KazeSU/KazeSU">     <img src="https://img.shields.io/badge/Root-KazeSU-purple?style=for-the-badge" />   </a>   <a href="https://github.com/wxx9248/susfs4ksu">     <img src="https://img.shields.io/badge/SUSFS-2.3.0-orange?style=for-the-badge" />   </a> </p>
 
-### A Custom Kernel for Samsung Galaxy S9 / S9+ / Note 9
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Kernel-Linux%204.9.337-blue?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Android-16-green?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Root-KazeSU-purple?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/SUSFS-2.3.0-orange?style=for-the-badge" />
-</p>
-
-<p align="center">
-  <b>Performance • Stability • Root • SUSFS</b>
-</p>
+<p align="center">   <b>Performance • Stability • Root • SUSFS</b> </p>
 
 ---
 
@@ -27,10 +17,8 @@
 
 ## 🔥 About
 
-DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed for the Samsung Exynos 9810 device family.
-
+DS-ACK Exynos9810 Kernel is a custom Linux kernel based on the DS-ACK V1.16 source, developed by [duhan](https://github.com/duhansysl) for the Samsung Exynos 9810 device family.
 This project brings together the KazeSU kernel-based root solution and SUSFS integration, with a focus on compatibility, stability and a clean kernel experience.
-
 Designed for Android 16-based One UI environments, this kernel aims to extend the life and capabilities of the Galaxy S9, S9+ and Note 9.
 
 ## ⚙️ Kernel Information
@@ -39,28 +27,22 @@ Designed for Android 16-based One UI environments, this kernel aims to extend th
 |---|---|
 | Kernel Version | Linux 4.9.337 |
 | Kernel Base | DS-ACK V1.16 |
-| Architecture | ARM64 |
-| SoC | Samsung Exynos 9810 |
 | Android Target | Android 16 |
-| Root Solution | KazeSU v4.3.0 |
+| Root Solution | KazeSU v4.3.0 (35485/6) |
 | SUSFS | v2.3.0 |
 | Compiler | Google Clang 20.0.0 |
-| Toolchain Revision | R547379 |
-| SELinux | Enforcing |
+| SELinux | Enforcing / Permissive |
 
 ## ✨ Features
 
 - KazeSU kernel-based root integration.
 - SUSFS v2.3.0 support.
-- Multi-manager compatibility.
-- SELinux Enforcing support.
+- Multi-manager compatibility (BakaSU, OriginSU)
+- SELinux Enforcing/Permissive both support.
 - Android 16 / One UI compatibility target.
-- Support for all three Exynos9810 device variants.
-- Automatic device detection in the flashable installer.
+- Support for all Three Exynos9810 International device variants.
 - Device-specific kernel image packaging.
 - Recovery flashable ZIP support.
-- Google Clang 20 toolchain.
-- Based on DS-ACK V1.16.
 
 ## 🛡️ Root Management
 
@@ -68,68 +50,26 @@ Designed for Android 16-based One UI environments, this kernel aims to extend th
 
 KazeSU provides kernel-based root access and an integrated management experience.
 
-- KazeSU v4.3.0
+- KazeSU v4.3.0 (35485/6)
 - Kernel-level root implementation.
 - Manager-based root management.
 - Multi-manager support.
 
-**Manager:** [KazeSU Official Releases](https://github.com/KazeSU/KazeSU/releases)
+**Manager:** 
 
 ## 🧩 SUSFS Support
 
 SUSFS v2.3.0 is integrated into the kernel.
-
 SUSFS provides additional filesystem-related functionality for supported root environments.
-
-**Version:** 2.3.0
 
 ## 📥 Installation
 
-### Method 1 — Recovery ZIP
-
-1. Download the ZIP matching your device.
+1. Download the ZIP from Releases .
 2. Reboot into a compatible custom recovery.
 3. Select the downloaded kernel ZIP.
 4. Flash the package.
 5. Reboot your device.
-6. Install the official KazeSU Manager if required.
-
-The installer automatically detects the supported device and selects the corresponding kernel image.
-
-### Method 2 — Kernel Image
-
-Advanced users can flash the device-specific `.img` file to the appropriate boot partition using a compatible flashing method.
-
-**Important:** Always verify your device model before flashing.
-
-## 📦 Downloads
-
-Visit the repository's Releases section for available builds:
-
-[GitHub Releases](https://github.com/kapilxdaa/exynos9810-kernel/releases)
-
-Build packages are provided for supported devices.
-
-## 🔍 Verify Installation
-
-After booting, you can verify the kernel through ADB:
-
-```bash
-adb shell uname -r
-```
-
-Check the root version:
-
-```bash
-adb shell su -v
-adb shell su -V
-```
-
-Check SUSFS messages:
-
-```bash
-adb shell su -c "dmesg | grep -i susfs"
-```
+6. Install the Manager which you want. (Manager attached in Releases)
 
 ## ⚠️ Disclaimer
 
@@ -155,6 +95,7 @@ This project would not be possible without the work of the following developers 
 - [Duhan – Exynos9810 Kernel](https://github.com/duhansysl/exynos9810-kernel)
 - [AnanJaser1211 – Apollo Kernel](https://github.com/ananjaser1211/Apollo)
 - [KazeSU](https://github.com/KazeSU/KazeSU)
+- [SUSFS](https://github.com/wxx9248/susfs4ksu)
 
 ---
 
@@ -166,8 +107,3 @@ If you find this project useful:
 - Report bugs through GitHub Issues.
 - Share feedback and compatibility reports.
 - Respect the original developers and their contributions.
-
-<p align="center">
-  <b>DS-ACK Exynos9810 Kernel</b><br/>
-  Built for the Exynos9810 community.
-</p>
