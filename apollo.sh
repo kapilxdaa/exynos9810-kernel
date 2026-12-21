@@ -96,13 +96,9 @@ SUSFS_VERSION=""
 SUSFS_EXPECTED_VERSION="v2.3.0"
 # KazeSU source pin (fixed commit; do not follow the legacy branch tip).
 CR_KSU_PIN="62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f"
-CR_KSU_SOURCE_MODE=${CR_KSU_SOURCE_MODE:-fixed}
-CR_KSU_COMMIT=${CR_KSU_COMMIT:-$CR_KSU_PIN}
-CR_KSU_TAG=${CR_KSU_TAG:-v4.3.0}
-case "$CR_KSU_SOURCE_MODE" in
-	fixed|latest) ;;
-	*) echo "ERROR: CR_KSU_SOURCE_MODE must be fixed or latest."; exit 1 ;;
-esac
+CR_KSU_SOURCE_MODE="fixed"
+CR_KSU_COMMIT="$CR_KSU_PIN"
+CR_KSU_TAG="v4.3.0"
 
 # Default Compilation
 DEFAULT_TARGET=2   # star2lte (Galaxy S9+)
@@ -117,16 +113,18 @@ VERIFY_KAZESU_SOURCE()
 		echo "ERROR: KazeSU source snapshot is missing or incomplete."
 		exit 1
 	fi
+	locked_source=$(awk -F= '$1=="SOURCE" {print $2}' "$source_lock")
 	locked_commit=$(awk -F= '$1=="COMMIT" {print $2}' "$source_lock")
-	if ! [[ "$CR_KSU_COMMIT" =~ ^[0-9a-f]{40}$ ]] || [ "$locked_commit" != "$CR_KSU_COMMIT" ]; then
-		echo "ERROR: KazeSU source lock mismatch. Expected $CR_KSU_COMMIT, found ${locked_commit:-missing}."
+	locked_tag=$(awk -F= '$1=="TAG" {print $2}' "$source_lock")
+	if [ "$locked_source" != "Fixed" ] || [ "$locked_commit" != "$CR_KSU_PIN" ] || [ "$locked_tag" != "v4.3.0" ]; then
+		echo "ERROR: Checked-in KazeSU source lock does not match the required fixed v4.3.0 snapshot."
 		exit 1
 	fi
-	if [ "$CR_KSU_SOURCE_MODE" = "fixed" ] && [ "$CR_KSU_COMMIT" != "$CR_KSU_PIN" ]; then
-		echo "ERROR: Fixed KazeSU source must use pinned commit $CR_KSU_PIN."
+	if [ "$CR_KSU_COMMIT" != "$CR_KSU_PIN" ] || [ "$CR_KSU_TAG" != "v4.3.0" ]; then
+		echo "ERROR: Build must use the pinned KazeSU v4.3.0 snapshot."
 		exit 1
 	fi
-	echo "Verified KazeSU source: $CR_KSU_SOURCE_MODE | $CR_KSU_COMMIT | $CR_KSU_TAG"
+	echo "Verified pinned KazeSU source: $CR_KSU_COMMIT | $CR_KSU_TAG"
 }
 
 # Require and validate the checked-in SUSFS source and KazeSU backend.
