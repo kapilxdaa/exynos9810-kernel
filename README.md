@@ -33,7 +33,7 @@
 
 - KazeSU kernel-based root integration.
 - SUSFS v2.3.0 support.
-- Multi-manager compatibility (BakaSU, OriginSU)
+- Multi-manager compatibility.
 - SELinux Enforcing/Permissive both support.
 - Android 16 / One UI compatibility target.
 - Support for all three Exynos9810 International device variants.
@@ -51,7 +51,7 @@
 - Manager-based root management.
 - Multi-manager support.
 
-**Manager:** 
+**Manager:** [KazeSu](https://github.com/kapilxdaa/exynos9810-kernel/releases/download/KazeSu/KazeSU_v1.0.0_35045-arm64-v8a-release.apk)
 
 ## 🧩 SUSFS Support
 
