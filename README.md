@@ -47,7 +47,7 @@
 - Kernel-level root implementation.
 - Manager-based root management.
 - Multi-manager support.
-**Manager:** [KazeSu](https://github.com/kapilxdaa/exynos9810-kernel/releases/download/KazeSu/KazeSU_v1.0.0_35045-arm64-v8a-release.apk)
+- [Download Manger](https://github.com/kapilxdaa/exynos9810-kernel/releases/download/KazeSu/KazeSU_v1.0.0_35045-arm64-v8a-release.apk)
 
 ## 🧩 SUSFS Support
 
