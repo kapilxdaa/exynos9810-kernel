@@ -40,17 +40,13 @@
 - Device-specific kernel image packaging.
 - Recovery flashable ZIP support.
 
-## 🛡️ Root Management
-
-**KazeSU**
+## 🛡️ KazeSU
 
 - KazeSU provides kernel-based root access and an integrated management experience.
-
 - KazeSU v4.3.0 (35485/6)
 - Kernel-level root implementation.
 - Manager-based root management.
 - Multi-manager support.
-
 **Manager:** [KazeSu](https://github.com/kapilxdaa/exynos9810-kernel/releases/download/KazeSu/KazeSU_v1.0.0_35045-arm64-v8a-release.apk)
 
 ## 🧩 SUSFS Support
