@@ -68,33 +68,20 @@
 - Flash at your own risk.
 - This kernel is provided without any warranty.
 - Always keep a backup of your important data and a known-working boot image.
-- This kernel has been tested on the Samsung Galaxy S9+ (SM-G965F) only. The Samsung Galaxy S9 (SM-G960F) and Galaxy Note 9 (SM-N960F) have not been tested because I do not own these devices. Flash the kernel at your own risk. I am not responsible for any bootloop, device malfunction, data loss, or device brick resulting from flashing this kernel.If you successfully flash and boot this kernel on the Galaxy S9 (G960F) or Galaxy Note 9 (N960F), please confirm it with me on Telegram.
+- **This kernel has been tested on the Samsung Galaxy S9+ (SM-G965F) only.**
+- The Samsung Galaxy S9 (SM-G960F) and Galaxy Note 9 (SM-N960F) have not been tested because I do not own these devices. Flash the kernel at your own risk.
+- I am not responsible for any bootloop, device malfunction, data loss, or device brick resulting from flashing this kernel.If you successfully flash and boot this kernel on the Galaxy S9 (G960F) or Galaxy Note 9 (N960F), please confirm it with me on Telegram.
 - Telegram: https://t.me/Kapilxda
 
 ## 🙏 Credits & Acknowledgements
-
-This project would not be possible without the work of the following developers and communities:
 
 - **Duhan (@duhansysl)** — DS-ACK kernel development and upstream work.
 - **AnanJaser1211** — Original Apollo kernel and build infrastructure.
 - **KazeSU Contributors** — KazeSU root solution.
 - **SUSFS Contributors** — SUSFS implementation and development.
-- **Exynos9810 Community** — Device support, development and contributions.
 
 ### Source References
 
 - [Duhan – Exynos9810 Kernel](https://github.com/duhansysl/exynos9810-kernel)
-- [AnanJaser1211 – Apollo Kernel](https://github.com/ananjaser1211/Apollo)
 - [KazeSU](https://github.com/KazeSU/KazeSU)
 - [SUSFS](https://github.com/wxx9248/susfs4ksu)
-
----
-
-## ⭐ Support Development
-
-If you find this project useful:
-
-- Star ⭐ this repository.
-- Report bugs through GitHub Issues.
-- Share feedback and compatibility reports.
-- Respect the original developers and their contributions.
