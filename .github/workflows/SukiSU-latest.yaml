@@ -155,6 +155,7 @@ jobs:
         shell: bash
         env:
           DEVICE_INPUT: ${{ inputs.device }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
           TZ: Asia/Kolkata
         run: |
@@ -263,12 +264,23 @@ jobs:
               "N9 (N960F)") expected_device="N960F" ;;
               *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
             esac
-            expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-SukiSU"
+            generated_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.img"
+
+            expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected device IMG $expected_name, got $file_name."
+
+            if [[ "$file_name" != "$generated_name" ]]; then
+              echo "ERROR: Expected original device IMG $generated_name, got $file_name."
               exit 1
+            fi
+            if [[ "$file_name" != "$expected_name" ]]; then
+              renamed_path="Apollo/Product/$expected_name"
+              mv -- "$file_path" "$renamed_path"
+              file_path="$renamed_path"
+              file_name="$expected_name"
             fi
             if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
               echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
