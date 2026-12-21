@@ -72,9 +72,8 @@
 - Flash at your own risk.
 - This kernel is provided without any warranty.
 - Always keep a backup of your important data and a known-working boot image.
-- Use only the package intended for your device.
-- The developer is not responsible for bootloops, data loss, bricked devices or other damage resulting from improper installation.
-- Compatibility may vary depending on the ROM and firmware installed.
+- This kernel has been tested on the Samsung Galaxy S9+ (SM-G965F) only. The Samsung Galaxy S9 (SM-G960F) and Galaxy Note 9 (SM-N960F) have not been tested because I do not own these devices. Flash the kernel at your own risk. I am not responsible for any bootloop, device malfunction, data loss, or device brick resulting from flashing this kernel.If you successfully flash and boot this kernel on the Galaxy S9 (G960F) or Galaxy Note 9 (N960F), please confirm it with me on Telegram.
+- Telegram: https://t.me/Kapilxda
 
 ## 🙏 Credits & Acknowledgements
 
