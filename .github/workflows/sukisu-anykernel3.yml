@@ -186,7 +186,7 @@ jobs:
               script = z.read("anykernel.sh").decode("utf-8", "replace")
               core = z.read("tools/ak3-core.sh").decode("utf-8", "replace")
               for model, codename in (("G960F", "starlte"), ("G965F", "star2lte"), ("N960F", "crownlte")):
-                  for item in ("zImage", "dtb"):
+                  for item in ("zImage", "dt"):
                       entry = f"payload/{model}/{item}"
                       if (model in expected) != (entry in files):
                           raise SystemExit(f"Incorrect payload membership: {entry}")
