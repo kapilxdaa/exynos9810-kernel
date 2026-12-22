@@ -135,6 +135,9 @@ jobs:
           mkdir -p Apollo/Product
           rm -f Apollo/Product/*.img Apollo/Product/*.zip
           rm -rf Apollo/Product/payload
+          bash -n apollo.sh
+          grep -q "PACKAGE_ANYKERNEL3" apollo.sh
+          ! grep -Eq "PACK_BOOT_IMG|PACK_KERNEL_ZIP|CR_AIK|CR_OUTZIP" apollo.sh
           chmod +x apollo.sh
           ./apollo.sh
 
