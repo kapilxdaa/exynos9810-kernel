@@ -210,8 +210,8 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
-	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+).*/\\1/")
-	printf " %-16s - %s (%s)\\n" "SukiSU Nova" "${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
+	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+).*/\1/")
+	printf " %-16s - %s (%s)\n" "SukiSU Nova" "\${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -284,8 +284,8 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
-	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+).*/\\1/")
-	printf " %-16s - %s (%s)\\n" "SukiSU Nova" "${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
+	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+).*/\1/")
+	printf " %-16s - %s (%s)\n" "SukiSU Nova" "\${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
