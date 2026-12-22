@@ -1,5 +1,5 @@
 name: KazeSu-SuSfs-final
-run-name: KazeSu-SuSfs-final | ${{ inputs.source_branch }} | ${{ inputs.kazesu_source }} | ${{ inputs.device }}
+run-name: KazeSu-SuSfs-final | ${{ inputs.source_branch }} | Fixed KazeSU v4.3.0 | ${{ inputs.device }}
 
 on:
   workflow_dispatch:
@@ -9,14 +9,6 @@ on:
         type: string
         required: true
         default: "DSACK-KazeSU"
-      kazesu_source:
-        description: "Select KazeSU source"
-        type: choice
-        required: true
-        default: "Fixed"
-        options:
-          - "Fixed"
-          - "Latest"
       device:
         description: "Select device / package"
         type: choice
@@ -78,50 +70,21 @@ jobs:
           fetch-depth: 1
           persist-credentials: true
 
-      - name: Select KazeSU source (Fixed / Latest)
+      - name: Verify pinned KazeSU source
         shell: bash
         env:
-          KAZESU_SOURCE_INPUT: ${{ inputs.kazesu_source }}
           KAZESU_FIXED_COMMIT: 62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f
         run: |
           set -euo pipefail
-          case "$KAZESU_SOURCE_INPUT" in
-            "Fixed")
-              test -s KernelSU/kernel/Kbuild
-              test -s KernelSU/KAZESU_SOURCE.lock
-              grep -qx "COMMIT=$KAZESU_FIXED_COMMIT" KernelSU/KAZESU_SOURCE.lock
-              KAZESU_COMMIT="$KAZESU_FIXED_COMMIT"
-              KAZESU_TAG="v4.3.0"
-              KAZESU_MODE="fixed"
-              ;;
-            "Latest")
-              KAZESU_DIR="$RUNNER_TEMP/KazeSU-latest"
-              rm -rf "$KAZESU_DIR"
-              if git clone --depth=1 --filter=blob:none --sparse https://github.com/KazeSU/KazeSU.git "$KAZESU_DIR" && \
-                 git -C "$KAZESU_DIR" sparse-checkout set kernel && \
-                 test -s "$KAZESU_DIR/kernel/Kbuild"; then
-                KAZESU_COMMIT="$(git -C "$KAZESU_DIR" rev-parse HEAD)"
-                KAZESU_TAG="$(git -C "$KAZESU_DIR" describe --tags --always 2>/dev/null || git -C "$KAZESU_DIR" rev-parse --short HEAD)"
-                rm -rf KernelSU/kernel
-                mkdir -p KernelSU
-                cp -a "$KAZESU_DIR/kernel" KernelSU/kernel
-                printf 'SOURCE=Latest\nCOMMIT=%s\nTAG=%s\nUPSTREAM=https://github.com/KazeSU/KazeSU.git\n' "$KAZESU_COMMIT" "$KAZESU_TAG" > KernelSU/KAZESU_SOURCE.lock
-                KAZESU_MODE="latest"
-              else
-                echo "WARNING: Latest KazeSU could not be fetched; falling back to the fixed snapshot."
-                test -s KernelSU/kernel/Kbuild
-                grep -qx "COMMIT=$KAZESU_FIXED_COMMIT" KernelSU/KAZESU_SOURCE.lock
-                KAZESU_COMMIT="$KAZESU_FIXED_COMMIT"
-                KAZESU_TAG="v4.3.0"
-                KAZESU_MODE="fixed"
-              fi
-              ;;
-            *) echo "ERROR: Unknown KazeSU source selection: $KAZESU_SOURCE_INPUT"; exit 1 ;;
-          esac
-          echo "CR_KSU_SOURCE_MODE=$KAZESU_MODE" >> "$GITHUB_ENV"
-          echo "CR_KSU_COMMIT=$KAZESU_COMMIT" >> "$GITHUB_ENV"
-          echo "CR_KSU_TAG=$KAZESU_TAG" >> "$GITHUB_ENV"
-          echo "Selected KazeSU source: $KAZESU_MODE | $KAZESU_COMMIT | $KAZESU_TAG"
+          test -s KernelSU/kernel/Kbuild
+          test -s KernelSU/KAZESU_SOURCE.lock
+          grep -qx "SOURCE=Fixed" KernelSU/KAZESU_SOURCE.lock
+          grep -qx "COMMIT=$KAZESU_FIXED_COMMIT" KernelSU/KAZESU_SOURCE.lock
+          grep -qx "TAG=v4.3.0" KernelSU/KAZESU_SOURCE.lock
+          echo "CR_KSU_SOURCE_MODE=fixed" >> "$GITHUB_ENV"
+          echo "CR_KSU_COMMIT=$KAZESU_FIXED_COMMIT" >> "$GITHUB_ENV"
+          echo "CR_KSU_TAG=v4.3.0" >> "$GITHUB_ENV"
+          echo "Verified checked-in KazeSU v4.3.0 fixed snapshot: $KAZESU_FIXED_COMMIT"
 
       - name: Install build dependencies
         shell: bash
@@ -204,6 +167,7 @@ jobs:
         shell: bash
         env:
           DEVICE_INPUT: ${{ inputs.device }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
           TZ: Asia/Kolkata
         run: |
@@ -233,11 +197,15 @@ jobs:
             file_name="$(basename "$file_path")"
             expected_base="DS-ACK-V1.16-Exynos9810-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
-            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected all-device ZIP $expected_name, got $file_name."
+            original_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
+            expected_name="$expected_base-$SELINUX_INPUT-R$CR_BUILD_RUN_NUMBER.zip"
+            if [[ "$file_name" != "$original_name" ]]; then
+              echo "ERROR: Expected original all-device ZIP $original_name, got $file_name."
               exit 1
             fi
+            mv -- "$file_path" "Apollo/Product/$expected_name"
+            file_path="Apollo/Product/$expected_name"
+            file_name="$expected_name"
             unzip -t "$file_path"
 
             python3 - "$file_path" "$EXPECT_SUSFS" <<'PY'
@@ -288,8 +256,8 @@ jobs:
 
           print("Verified one flashable ZIP containing G960F, G965F and N960F payloads.")
           PY
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
-              echo "ERROR: SUSFS is present but the ZIP filename has no SUSFS suffix."
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-$SELINUX_INPUT-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
+              echo "ERROR: SUSFS or SELinux mode suffix is missing from the ZIP filename."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
@@ -314,13 +282,17 @@ jobs:
             esac
             expected_base="DS-ACK-V1.16-$expected_device-$CR_BUILD_DATE-KazeSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
-            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
-            if [[ "$file_name" != "$expected_name" ]]; then
-              echo "ERROR: Expected device IMG $expected_name, got $file_name."
+            original_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
+            expected_name="$expected_base-$SELINUX_INPUT-R$CR_BUILD_RUN_NUMBER.img"
+            if [[ "$file_name" != "$original_name" ]]; then
+              echo "ERROR: Expected original device IMG $original_name, got $file_name."
               exit 1
             fi
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
-              echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
+            mv -- "$file_path" "Apollo/Product/$expected_name"
+            file_path="Apollo/Product/$expected_name"
+            file_name="$expected_name"
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-$SELINUX_INPUT-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
+              echo "ERROR: SUSFS or SELinux mode suffix is missing from the IMG filename."
               exit 1
             fi
             if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
