@@ -203,7 +203,7 @@ jobs:
             fi
             unzip -t "$file_path"
 
-            python3 - "$file_path" "$EXPECT_SUSFS" <<'PY'
+            python3 - "$file_path" "$EXPECT_SUSFS" "$SELINUX_INPUT" <<'PY'
           import sys
           import zipfile
 
@@ -218,6 +218,7 @@ jobs:
               "floyd/G965F-dtb",
               "floyd/N960F-kernel",
               "floyd/N960F-dtb",
+              "floyd/installer-info",
               "floyd/tools/bsdiff",
               "floyd/tools/busybox",
               "floyd/tools/magiskboot",
@@ -248,7 +249,23 @@ jobs:
                   if model in installer:
                       raise SystemExit(f"Installer unexpectedly includes non-international selector {model}.")
 
-          print("Verified one flashable ZIP containing G960F, G965F and N960F payloads.")
+              metadata = {}
+              for line in package.read("floyd/installer-info").decode("utf-8").splitlines():
+                  if "=" in line:
+                      key, value = line.split("=", 1)
+                      metadata[key] = value
+              required_metadata = ("LINUX_VERSION", "CR_VERSION", "KSU_VERSION", "SUSFS_VERSION", "SELINUX")
+              missing_metadata = [key for key in required_metadata if not metadata.get(key)]
+              if missing_metadata:
+                  raise SystemExit("Installer metadata missing: " + ", ".join(missing_metadata))
+              if metadata["SUSFS_VERSION"] != "v2.4.0":
+                  raise SystemExit("Installer metadata SUSFS mismatch: " + metadata["SUSFS_VERSION"])
+              if metadata["SELINUX"] != sys.argv[3]:
+                  raise SystemExit("Installer SELinux mode mismatch: expected " + sys.argv[3] + ", got " + metadata["SELINUX"])
+              if not metadata["KSU_VERSION"].startswith("v3.0.0 (35198)"):
+                  raise SystemExit("Unexpected SukiSU Nova version: " + metadata["KSU_VERSION"])
+
+          print("Verified flashable ZIP payloads and dynamic installer metadata.")
           PY
             if [[ "$file_name" != *"-$SELINUX_INPUT-SukiSU-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
               echo "ERROR: All-device ZIP filename is missing the selected SELinux mode or SUSFS suffix."
