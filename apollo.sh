@@ -210,7 +210,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
-	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+).*/\1/")
+	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/")
 	printf " %-16s - %s (%s)\n" "SukiSU Nova" "${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -261,6 +261,7 @@ BUILD_GENERATE_CONFIG()
 	# LOCALVERSION is taken from CR_IMAGE_NAME, so the CI run number is added later
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-SukiSU-SUSFS
 	zver=$zver-SukiSU-SUSFS
+	zver_installer=$zver
 	if [ -n "$CR_BUILD_RUN_NUMBER" ]; then
 		zver=$zver-R$CR_BUILD_RUN_NUMBER
 	fi
@@ -284,7 +285,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
-	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+).*/\1/")
+	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/")
 	printf " %-16s - %s (%s)\n" "SukiSU Nova" "${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -523,7 +524,7 @@ PACK_KERNEL_ZIP()
 	if [ "$CR_TARGET" = "3" ]; then
 		echo " Generating ZIP Package for $zver"
 		mkdir -p "$CR_PRODUCT"
-		sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
+		sed -i "s/fkv/$zver_installer/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
 		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
 		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
 		echo " "
