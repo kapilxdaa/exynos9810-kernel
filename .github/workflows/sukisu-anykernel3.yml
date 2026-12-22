@@ -1,5 +1,5 @@
-name: SukiSU-AnyKernel3
-run-name: SukiSU-AnyKernel3 | ${{ inputs.source_branch }} | ${{ inputs.device }}
+name: sukisu-anykernel3
+run-name: sukisu-anykernel3 | ${{ inputs.source_branch }} | ${{ inputs.device }}
 
 on:
   workflow_dispatch:
