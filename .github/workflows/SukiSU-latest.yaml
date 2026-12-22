@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "sukisu-susfs-2.4.0"
+        default: "sukisu"
       device:
         description: "Select device / package"
         type: choice
@@ -221,7 +221,6 @@ jobs:
               "floyd/tools/bsdiff",
               "floyd/tools/busybox",
               "floyd/tools/magiskboot",
-              "floyd/installer-info",
           }
           roots_expected = {"LICENSE", "META-INF", "floyd"}
 
