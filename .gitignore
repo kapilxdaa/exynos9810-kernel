@@ -155,6 +155,6 @@ arch/arm64/boot/dts/exynos/*reverse.dts
 toolchain/*
 
 # kernelsu
-drivers/kernelsu/*
+# drivers/kernelsu is vendored (SukiSU-Nova)
 
 

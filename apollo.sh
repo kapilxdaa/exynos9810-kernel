@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Apollo Build Script V3.5
-# For Exynos9810 (International Only - Enforcing + KernelSU + Auto SUSFS)
+# For Exynos9810 (International Only - SukiSU Nova + SUSFS)
 # Forked from Exynos8890 Script
 # Coded by AnanJaser1211 @ 2019-2022
 # Modified by kapilxda
@@ -50,17 +50,13 @@ CR_JOBS=$(nproc --all)
 CR_ANDROID=q
 CR_PLATFORM=13.0.0
 # Current Date
-CR_DATE=$(date +%d.%m.%Y)
+CR_DATE=${CR_BUILD_DATE:-$(date +%d.%m.%Y)}
 
 # General init
-export KSU_MANUAL_HOOK=y
-export CONFIG_KSU_MANUAL_HOOK=y
-# KernelSU-Next: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
-CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
-CR_KSU_TAG=v3.4.2
-CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
-export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
-export KSU_VERSION_OVERRIDE=33355
+# Root: SukiSU Nova, vendored in drivers/kernelsu (SUSFS inline hooks)
+CR_KSU_MAKEFILE=$CR_DIR/drivers/kernelsu/Makefile
+KSU_VERSION=$(awk '$1=="KSU_VERSION" {print $3; exit}' "$CR_KSU_MAKEFILE" 2>/dev/null)
+KSU_VERSION_FULL=$(awk '$1=="KSU_VERSION_FULL" {print $3; exit}' "$CR_KSU_MAKEFILE" 2>/dev/null)
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
 export PLATFORM_VERSION=$CR_PLATFORM
 export ARCH=$CR_ARCH
@@ -82,8 +78,14 @@ CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
 
-# Fixed Build Settings (Enforcing + KernelSU Always Enabled)
-CR_SELINUX="2"
+# Fixed Build Settings (SukiSU Nova Always Enabled)
+# SELinux mode: "enforcing" (default) or "permissive". CI sets CR_SELINUX_MODE.
+CR_SELINUX_MODE=${CR_SELINUX_MODE:-enforcing}
+case "$CR_SELINUX_MODE" in
+	enforcing) CR_SELINUX_LABEL="Enforcing" ;;
+	permissive) CR_SELINUX_LABEL="Permissive" ;;
+	*) echo " Unknown CR_SELINUX_MODE: $CR_SELINUX_MODE (use enforcing or permissive)"; exit 1 ;;
+esac
 CR_KSU="y"
 CR_MKZIP="n"
 SUSFS_DETECTED="n"
@@ -191,21 +193,12 @@ BUILD_CLEAN()
 BUILD_IMAGE_NAME()
 {
 	CR_IMAGE_NAME=$CR_NAME-$CR_VERSION-$CR_VARIANT-$CR_DATE
-	zver=$CR_NAME-$CR_VERSION-$CR_DATE
+	zver=$CR_NAME-$CR_VERSION-Exynos9810-$CR_DATE
 }
 
 # Build options
 BUILD_OPTIONS()
 {
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
-
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
 
@@ -216,8 +209,8 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
+	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
+	printf " %-16s - %s (%s)\n" "SukiSU Nova" "$KSU_VERSION_FULL" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -248,29 +241,27 @@ BUILD_GENERATE_CONFIG()
 	echo " Apollo	- $CR_CONFIG_APOLLO "
 	cat "$CR_DEFCONFIG/$CR_CONFIG_APOLLO" >> "$CR_DEFCONFIG/tmp_defconfig"
 
-	echo " Building SELinux Enforcing Kernel"
+	echo " Building SELinux $CR_SELINUX_LABEL Kernel"
+	if [ "$CR_SELINUX_MODE" = "permissive" ]; then
+		echo "CONFIG_ALWAYS_PERMISSIVE=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+	else
+		echo "# CONFIG_ALWAYS_PERMISSIVE is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+	fi
 
-	echo " Building KernelSU"
-	if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
-		echo " KernelSU-Next must be at $CR_KSU_PIN (git submodule update --init)"
+	echo " Building SukiSU Nova"
+	if [ ! -f "$CR_KSU_MAKEFILE" ] || [ "$SUSFS_DETECTED" != "y" ]; then
+		echo " SukiSU Nova or SUSFS sources are missing. Abort "
 		exit 1
 	fi
-	if git -C "$CR_DIR/KernelSU-Next" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
-		echo " KernelSU-Next 4.9 patch already applied"
-	else
-		git -C "$CR_DIR/KernelSU-Next" apply --check "$CR_KSU_PATCH" || exit 1
-		git -C "$CR_DIR/KernelSU-Next" apply "$CR_KSU_PATCH" || exit 1
-	fi
+	echo " Building SUSFS (${SUSFS_VERSION:-auto})"
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
-	zver=$zver-KernelSU
+	echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 
-	if [ "$SUSFS_DETECTED" = "y" ]; then
-		echo " Building SUSFS (${SUSFS_VERSION:-auto})"
-		echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-		CR_IMAGE_NAME=$CR_IMAGE_NAME-SUSFS
-		zver=$zver-SUSFS
+	# LOCALVERSION is taken from CR_IMAGE_NAME, so the CI run number is added later
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-SukiSU-SUSFS
+	zver=$zver-SukiSU-SUSFS
+	if [ -n "$CR_BUILD_RUN_NUMBER" ]; then
+		zver=$zver-R$CR_BUILD_RUN_NUMBER
 	fi
 
 	echo " $CR_VARIANT config generated "
@@ -281,15 +272,6 @@ BUILD_GENERATE_CONFIG()
 # Kernel information Function
 BUILD_OUT()
 {
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
-
 	local ENV_TYPE="Dirty Build"
 	[[ "$CR_CLEAN" =~ ^[yY]$ ]] && ENV_TYPE="Clean Build"
 
@@ -300,8 +282,8 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
-	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
+	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
+	printf " %-16s - %s (%s)\n" "SukiSU Nova" "$KSU_VERSION_FULL" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
 	fi
@@ -310,7 +292,7 @@ BUILD_OUT()
 	printf " %-16s - %s Kb\n" "Compiled DTB" "$sizdT"
 	printf " %-16s - %s Kb\n" "Kernel Image" "$sizT"
 	printf " %-16s - %s Kb\n" "Boot Image" "$sizkT"
-	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
+	printf " %-16s - %s\n" "Output" "$CR_PRODUCT/$CR_OUT_NAME.img"
 	echo "----------------------------------------------"
 }
 
@@ -323,6 +305,13 @@ BUILD_ZIMAGE()
 	export LOCALVERSION=-$CR_IMAGE_NAME
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
+	# Stop if the generated .config does not match the requested SELinux mode
+	CR_GOT_MODE=enforcing
+	grep -q "^CONFIG_ALWAYS_PERMISSIVE=y" "$CR_DIR/.config" && CR_GOT_MODE=permissive
+	if [ "$CR_GOT_MODE" != "$CR_SELINUX_MODE" ]; then
+		echo " SELinux mode mismatch: wanted $CR_SELINUX_MODE, got $CR_GOT_MODE. Abort "
+		exit 1
+	fi
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	$compile -j$CR_JOBS
 	if [ ! -e "$CR_KERNEL" ]; then
@@ -369,11 +358,12 @@ PACK_BOOT_IMG()
 		echo " Abort "
 		exit 1
 	fi
+	CR_OUT_NAME=$CR_IMAGE_NAME${CR_BUILD_RUN_NUMBER:+-R$CR_BUILD_RUN_NUMBER}
 	echo -n "SEANDROIDENFORCE" >> "$CR_AIK/image-new.img"
 	mkdir -p "$CR_PRODUCT" "$CR_OUT"
-	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_IMAGE_NAME.img"
-	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_IMAGE_NAME.img"
-	sizkT=$(du -k "$CR_OUT/$CR_IMAGE_NAME.img" | cut -f1)
+	cp "$CR_AIK/image-new.img" "$CR_PRODUCT/$CR_OUT_NAME.img"
+	mv "$CR_AIK/image-new.img" "$CR_OUT/$CR_OUT_NAME.img"
+	sizkT=$(du -k "$CR_OUT/$CR_OUT_NAME.img" | cut -f1)
 	echo " "
 	"$CR_AIK/cleanup.sh"
 	BUILD_CLEAN
@@ -425,7 +415,7 @@ BUILD()
 BUILD_ALL()
 {
 	echo "----------------------------------------------"
-	echo " Compiling ALL International targets (Enforcing + KernelSU)"
+	echo " Compiling ALL International targets ($CR_SELINUX_LABEL + SukiSU Nova)"
 	CR_MKZIP="y"
 
 	CR_TARGET=1
@@ -456,8 +446,8 @@ BUILD_DEBUG()
 	CR_MKZIP="n"
 	echo " DEBUG : Variant  : $CR_VARIANT_G965F"
 	echo " DEBUG : Compiler : Google Clang 20.0.0-r547379"
-	echo " DEBUG : SELinux  : Enforcing"
-	echo " DEBUG : KernelSU : Enabled"
+	echo " DEBUG : SELinux  : $CR_SELINUX_LABEL"
+	echo " DEBUG : SukiSU   : Enabled"
 	echo " DEBUG : Clean    : $CR_CLEAN"
 	echo "----------------------------------------------"
 	BUILD
@@ -547,7 +537,7 @@ PACK_KERNEL_ZIP()
 [ -t 1 ] && clear
 echo "----------------------------------------------"
 echo "$CR_NAME $CR_VERSION Build Script by @kapilxda"
-echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: Enforcing | Root: KernelSU"
+echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: $CR_SELINUX_LABEL | Root: SukiSU Nova + SUSFS"
 
 if [ "$1" = "-d" ]; then
 	BUILD_DEBUG
