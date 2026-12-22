@@ -3,96 +3,195 @@
 # Licensed under CC BY-NC-SA 4.0
 # https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-device=$(cat /proc/cmdline | sed 's/ /\n/g' | grep "androidboot.bootloader")
-if [ ! $device ] ; then
-    device=$1
+# Detect the target device from bootloader and Android product properties.
+# In the recovery update-binary interface, $1 is the API version, not the device.
+device_info=""
+
+if [ -r /proc/cmdline ]; then
+    device_info="$(cat /proc/cmdline 2>/dev/null)"
 fi
 
-if [[ $2 = 0 ]]; then
-    OUTFD="/dev/null"
-else
-    OUTFD="/proc/self/fd/$2"
+if command -v getprop >/dev/null 2>&1; then
+    for prop in ro.product.model ro.product.device ro.build.product ro.bootloader ro.boot.bootloader; do
+        value=$(getprop "$prop" 2>/dev/null)
+        [ -n "$value" ] && device_info="$device_info $value"
+    done
 fi
+
+case "$device_info" in
+    *G960F*) device="G960F" ;;
+    *G965F*) device="G965F" ;;
+    *N960F*) device="N960F" ;;
+    *) device="" ;;
+esac
+
+# Recovery output pipe ($2). Fall back to /dev/null if it is missing or invalid.
+case "$2" in
+    ""|0|*[!0-9]*) OUTFD="/dev/null" ;;
+    *) OUTFD="/proc/self/fd/$2" ;;
+esac
+
 ZIP=$3
 
 ui_print() {
-        echo -n -e "ui_print $1\n" > $OUTFD
-        echo -n -e "ui_print\n" > $OUTFD
+    printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
 }
 
+set_progress() {
+    printf 'set_progress %s\n' "$1" > "$OUTFD"
+}
+
+abort_install() {
+    rm -rf /tmp/floyd /tmp/floydKernel
+    ui_print " "
+    ui_print "!! Installation failed!"
+    ui_print "$1"
+    ui_print "Please check recovery logs."
+    ui_print " "
+    exit 1
+}
+
+[ -n "$ZIP" ] && [ -f "$ZIP" ] || abort_install "Installer ZIP was not provided or cannot be accessed."
+command -v unzip >/dev/null 2>&1 || abort_install "ZIP extraction tool is missing."
+unzip -t "$ZIP" >/dev/null 2>&1 || abort_install "Installer ZIP is corrupt or invalid."
+
+set_progress 0.10
+
+ui_print " "
+ui_print "==================================================="
+ui_print " DS-ACK Exynos 9810 Kernel"
+ui_print " SukiSU Nova + SUSFS 2.4.0 Integrated"
+ui_print " By kapilxda"
+ui_print "==================================================="
+ui_print " "
+ui_print "==================================================="
+ui_print " Supported Only International Models"
+ui_print " SM-G960F / SM-G965F / SM-N960F"
+ui_print "==================================================="
+ui_print " "
 
 case "$device" in
-    *G960F*|*G965F*|*N960F*) ;;
+    G960F)
+        DEVICE_NAME="Samsung Galaxy S9"
+        DEVICE_CODENAME="starlte"
+        DEVICE_MODEL="SM-G960F"
+        DEVICE_VARIANT="G960F"
+        ;;
+    G965F)
+        DEVICE_NAME="Samsung Galaxy S9+"
+        DEVICE_CODENAME="star2lte"
+        DEVICE_MODEL="SM-G965F"
+        DEVICE_VARIANT="G965F"
+        ;;
+    N960F)
+        DEVICE_NAME="Samsung Galaxy Note9"
+        DEVICE_CODENAME="crownlte"
+        DEVICE_MODEL="SM-N960F"
+        DEVICE_VARIANT="N960F"
+        ;;
     *)
-        ui_print " "
-        ui_print "!! Device is not supported, aborting..."
-        ui_print " "
-        exit 1
+        abort_install "Unsupported device. Only G960F, G965F and N960F are supported."
         ;;
 esac
 
-# Cleanup
-    cd /tmp
-    rm -rf floyd
-    unzip -o "$ZIP"
-    chmod 755 /tmp/floyd/tools/*
-    cd /tmp/floyd
+BOOTLOADER=$(getprop ro.bootloader 2>/dev/null)
+[ -z "$BOOTLOADER" ] && BOOTLOADER=$(getprop ro.boot.bootloader 2>/dev/null)
 
-    bb=/tmp/floyd/tools/busybox
-    boot=$($bb find /dev/block/platform -iname boot)
+ui_print "- Device     : $DEVICE_NAME ($DEVICE_CODENAME)"
+ui_print "- Model      : $DEVICE_MODEL"
+ui_print "- Platform   : Exynos 9810 (arm64)"
+[ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
+ui_print " "
+ui_print "Installation Details"
+ui_print "- Kernel     : DS-ACK Exynos9810"
+ui_print "- Root       : SukiSU Nova"
+ui_print "- SUSFS      : 2.4.0"
+ui_print " "
 
-    
-    ui_print " "
-    ui_print "fkv Installer"
-    ui_print " "
+set_progress 0.25
+ui_print "- Preparing installation..."
 
-    ui_print "Detecting device..."
-    if echo $device | grep 'G960[F]'; then
-        ui_print "- S9 G960F detected"
-        mv G960F-kernel kernel
-        mv G960F-dtb extra
-        sleep 1
-    elif echo $device | grep 'G965[F]'; then
-        ui_print "- S9+ G965F detected"
-        ./tools/bsdiff G960F-kernel kernel G965F-kernel
-        ./tools/bsdiff G960F-dtb extra G965F-dtb
-        sleep 1
-    elif echo $device | grep 'N960[F]'; then
-        ui_print "- Note9 N960F detected"
-        ./tools/bsdiff G960F-kernel kernel N960F-kernel
-        ./tools/bsdiff G960F-dtb extra N960F-dtb
-        sleep 1
-    else
-        ui_print "! Device is not supported"
-        ui_print "Aborting..."
-        sleep 1
-        exit
-    fi
+cd /tmp || abort_install "Could not access /tmp."
+rm -rf /tmp/floyd /tmp/floydKernel
+mkdir -p /tmp/floydKernel || abort_install "Could not prepare temporary directory."
 
-    ui_print "- Installing DS-ACK-V1 Kernel"
-    cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
-    cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
-    dd if=$boot of=/tmp/floydKernel/old-boot.img bs=4096
-    ./imgtool unpack old-boot.img
-    rm -rf kernel && cp /tmp/floyd/kernel kernel
-    rm -rf extra && cp /tmp/floyd/extra extra
-    ./imgtool repack -n old-boot.img
-    cp new-boot.img /tmp/floyd/boot.img
-    dd if=/tmp/floyd/boot.img of=$boot bs=4096
-    sleep 1
+ui_print "- Extracting kernel files..."
+unzip -o "$ZIP" -d /tmp >/dev/null 2>&1 || abort_install "Could not extract installer ZIP."
+cd /tmp/floyd || abort_install "Kernel package folder is missing."
 
-    ui_print "- Cleaning leftovers.."
-    sleep 1
-    rm -rf /tmp/floyd
-    ui_print " "
-    ui_print "fkv Installed"
-    ui_print "Reboot and enjoy!"
-    ui_print " "
-    sync
+chmod 755 /tmp/floyd/tools/* 2>/dev/null
+bb=/tmp/floyd/tools/busybox
+
+[ -x "$bb" ] || abort_install "BusyBox tool is missing."
+[ -x /tmp/floyd/tools/bsdiff ] || abort_install "Device patch utility is missing."
+[ -x /tmp/floyd/tools/magiskboot ] || abort_install "Boot image tool is missing."
+
+set_progress 0.45
+
+if [ "$DEVICE_VARIANT" = "G960F" ]; then
+    mv G960F-kernel kernel || abort_install "Could not prepare G960F kernel."
+    mv G960F-dtb extra || abort_install "Could not prepare G960F DTB."
 else
-    ui_print " "
-    ui_print "!! Device is not supported, aborting..."
-    ui_print " "
-    exit 1
+    [ -s G960F-kernel ] || abort_install "Missing G960F base kernel."
+    [ -s G960F-dtb ] || abort_install "Missing G960F base DTB."
+    [ -s "$DEVICE_VARIANT-kernel" ] || abort_install "Missing kernel patch for $DEVICE_VARIANT."
+    [ -s "$DEVICE_VARIANT-dtb" ] || abort_install "Missing DTB patch for $DEVICE_VARIANT."
+
+    ui_print "- Applying $DEVICE_VARIANT device patches..."
+    ./tools/bsdiff G960F-kernel kernel "$DEVICE_VARIANT-kernel" || abort_install "Kernel patch failed."
+    ./tools/bsdiff G960F-dtb extra "$DEVICE_VARIANT-dtb" || abort_install "DTB patch failed."
 fi
 
+[ -s /tmp/floyd/kernel ] || abort_install "Prepared kernel image is missing."
+[ -s /tmp/floyd/extra ] || abort_install "Prepared DTB image is missing."
+
+boot=""
+for p in /dev/block/by-name/boot /dev/block/by-name/BOOT; do
+    if [ -e "$p" ]; then
+        boot="$p"
+        break
+    fi
+done
+
+[ -n "$boot" ] || {
+    set -- $("$bb" find /dev/block/platform -iname boot 2>/dev/null)
+    [ "$#" -eq 1 ] || abort_install "Could not identify a unique boot partition."
+    boot="$1"
+}
+
+[ -b "$boot" ] && [ -w "$boot" ] || abort_install "Boot partition is not available or writable."
+
+set_progress 0.65
+ui_print "- Unpacking current boot image..."
+
+cd /tmp/floydKernel || abort_install "Could not access working directory."
+cp /tmp/floyd/tools/magiskboot imgtool && chmod 755 imgtool || abort_install "Could not prepare boot image tool."
+dd if="$boot" of=old-boot.img bs=4096 || abort_install "Could not read current boot image."
+[ -s old-boot.img ] || abort_install "Current boot image is empty."
+
+./imgtool unpack old-boot.img || abort_install "Boot image unpacking failed."
+
+ui_print "- Installing kernel and DTB..."
+cp /tmp/floyd/kernel kernel || abort_install "Could not install kernel into boot image."
+cp /tmp/floyd/extra extra || abort_install "Could not install DTB into boot image."
+
+set_progress 0.85
+ui_print "- Repacking boot image..."
+./imgtool repack -n old-boot.img || abort_install "Boot image repacking failed."
+[ -s new-boot.img ] || abort_install "Repacked boot image is missing."
+
+ui_print "- Flashing boot image..."
+dd if=new-boot.img of="$boot" bs=4096 || abort_install "Flashing boot image failed."
+sync
+
+set_progress 1.00
+ui_print "- Cleaning temporary files..."
+rm -rf /tmp/floyd /tmp/floydKernel
+
+ui_print " "
+ui_print "Kernel installed successfully."
+ui_print "Reboot your device."
+ui_print "Enjoy!"
+ui_print " "
+sync
+exit 0
