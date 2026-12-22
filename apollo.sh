@@ -520,6 +520,21 @@ PACK_KERNEL_ZIP()
 		fi
 	fi
 
+	# Generate installer metadata from the actual source/build selections.
+	LINUX_VERSION=$(make -s kernelversion)
+	KSU_DISPLAY_VERSION=$(printf '%s' "$KSU_VERSION_FULL" | sed -E 's/^(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+	[ -n "$LINUX_VERSION" ] || { echo "ERROR: Could not determine Linux kernel version."; exit 1; }
+	[ -n "$KSU_DISPLAY_VERSION" ] || { echo "ERROR: Could not determine SukiSU Nova version."; exit 1; }
+	[ -n "$KSU_VERSION" ] || { echo "ERROR: Could not determine SukiSU Nova version code."; exit 1; }
+	[ -n "$SUSFS_VERSION" ] || { echo "ERROR: Could not determine SUSFS version."; exit 1; }
+	cat > "$CR_OUTZIP/floyd/installer-info" <<EOF
+LINUX_VERSION=$LINUX_VERSION
+CR_VERSION=$CR_NAME-$CR_VERSION
+KSU_VERSION=$KSU_DISPLAY_VERSION ($KSU_VERSION)
+SUSFS_VERSION=$SUSFS_VERSION
+SELINUX=$CR_SELINUX_LABEL
+EOF
+
 	# Final kernel build (N960F / crownlte)
 	if [ "$CR_TARGET" = "3" ]; then
 		echo " Generating ZIP Package for $zver"
