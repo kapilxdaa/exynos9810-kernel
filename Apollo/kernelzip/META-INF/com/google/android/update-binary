@@ -74,9 +74,6 @@ RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Dd][Ss]-[Aa][Cc
 [ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Vv]\([0-9][0-9.]*\).*$/v\1/p')
 [ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY="$RELEASE_VERSION"
 
-command -v unzip >/dev/null 2>&1 || abort_install "ZIP extraction tool is missing."
-unzip -t "$ZIP" >/dev/null 2>&1 || abort_install "Installer ZIP is corrupt or invalid."
-
 set_progress 0.10
 
 ui_print " "
