@@ -55,12 +55,34 @@ abort_install() {
 command -v unzip >/dev/null 2>&1 || abort_install "ZIP extraction tool is missing."
 unzip -t "$ZIP" >/dev/null 2>&1 || abort_install "Installer ZIP is corrupt or invalid."
 
+INSTALLER_INFO=$(unzip -p "$ZIP" floyd/installer-info 2>/dev/null)
+[ -n "$INSTALLER_INFO" ] || abort_install "Installer information is missing from the ZIP."
+
+LINUX_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^LINUX_VERSION=//p' | head -n 1)
+RELEASE_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^CR_VERSION=//p' | head -n 1)
+SUKISU_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^KSU_VERSION=//p' | head -n 1)
+SUSFS_VERSION=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SUSFS_VERSION=//p' | head -n 1)
+SELINUX_MODE=$(printf '%s\n' "$INSTALLER_INFO" | sed -n 's/^SELINUX=//p' | head -n 1)
+
+[ -n "$LINUX_VERSION" ] || abort_install "Kernel version information is missing."
+[ -n "$RELEASE_VERSION" ] || abort_install "Release version information is missing."
+[ -n "$SUKISU_VERSION" ] || abort_install "SukiSU Nova version information is missing."
+[ -n "$SUSFS_VERSION" ] || abort_install "SUSFS version information is missing."
+case "$SELINUX_MODE" in Enforcing|Permissive) ;; *) abort_install "SELinux mode information is invalid." ;; esac
+
+RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Dd][Ss]-[Aa][Cc][Kk]-[Vv]\([0-9][0-9.]*\).*/v\1/p')
+[ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY=$(printf '%s\n' "$RELEASE_VERSION" | sed -n 's/^[Vv]\([0-9][0-9.]*\).*$/v\1/p')
+[ -n "$RELEASE_DISPLAY" ] || RELEASE_DISPLAY="$RELEASE_VERSION"
+
+command -v unzip >/dev/null 2>&1 || abort_install "ZIP extraction tool is missing."
+unzip -t "$ZIP" >/dev/null 2>&1 || abort_install "Installer ZIP is corrupt or invalid."
+
 set_progress 0.10
 
 ui_print " "
 ui_print "==================================================="
-ui_print " DS-ACK Exynos 9810 Kernel"
-ui_print " SukiSU Nova + SUSFS 2.4.0 Integrated"
+ui_print " New DS-ACK-$RELEASE_DISPLAY Kernel for Exynos 9810"
+ui_print " SukiSU Nova + SUSFS Integrated"
 ui_print " By kapilxda"
 ui_print "==================================================="
 ui_print " "
@@ -103,9 +125,11 @@ ui_print "- Platform   : Exynos 9810 (arm64)"
 [ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
 ui_print " "
 ui_print "Installation Details"
-ui_print "- Kernel     : DS-ACK Exynos9810"
-ui_print "- Root       : SukiSU Nova"
-ui_print "- SUSFS      : 2.4.0"
+ui_print "- Kernel Version  : $LINUX_VERSION"
+ui_print "- Release Version : $RELEASE_DISPLAY"
+ui_print "- SukiSU Nova     : $SUKISU_VERSION"
+ui_print "- SUSFS Version   : $SUSFS_VERSION"
+ui_print "- SELinux Status  : $SELINUX_MODE"
 ui_print " "
 
 set_progress 0.25
