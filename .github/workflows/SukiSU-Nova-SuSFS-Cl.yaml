@@ -221,7 +221,6 @@ jobs:
               "floyd/tools/bsdiff",
               "floyd/tools/busybox",
               "floyd/tools/magiskboot",
-              "floyd/installer-info",
           }
           roots_expected = {"LICENSE", "META-INF", "floyd"}
 
