@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "trishul"
+        default: "Trishul"
       device:
         description: "Select device / package"
         type: choice
