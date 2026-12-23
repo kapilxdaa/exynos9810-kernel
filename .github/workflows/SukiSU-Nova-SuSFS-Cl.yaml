@@ -218,6 +218,7 @@ jobs:
               "floyd/G965F-dtb",
               "floyd/N960F-kernel",
               "floyd/N960F-dtb",
+              "floyd/installer-info",
               "floyd/tools/bsdiff",
               "floyd/tools/busybox",
               "floyd/tools/magiskboot",
