@@ -1,0 +1,334 @@
+name: Trishul
+run-name: Trishul V1.0 | ${{ inputs.source_branch }} | ${{ inputs.device }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Source branch name"
+        type: string
+        required: true
+        default: "trishul"
+      device:
+        description: "Select device / package"
+        type: choice
+        required: true
+        default: "S9+ (G965F)"
+        options:
+          - "S9 (G960F)"
+          - "S9+ (G965F)"
+          - "N9 (N960F)"
+          - "All 3 Devices (Single Flashable ZIP)"
+      selinux:
+        description: "Select SELinux mode"
+        type: choice
+        required: true
+        default: "Enforcing"
+        options:
+          - "Enforcing"
+          - "Permissive"
+      clean:
+        description: "Clean build"
+        type: choice
+        required: true
+        default: "No"
+        options:
+          - "No"
+          - "Yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trishul-${{ inputs.source_branch }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ inputs.device }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Validate source branch input
+        shell: bash
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$SOURCE_BRANCH" ]]; then
+            echo "ERROR: Enter the source branch name."
+            exit 1
+          fi
+          git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" "refs/heads/$SOURCE_BRANCH" >/dev/null
+          echo "Source branch exists: $SOURCE_BRANCH"
+
+      - name: Checkout selected kernel source branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_branch }}
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Install build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache cpio curl device-tree-compiler flex \
+            git libelf-dev libncurses-dev libssl-dev lz4 python3 rsync \
+            unzip wget zip zlib1g-dev bsdiff
+
+      - name: Restore Google Clang 20 cache
+        uses: actions/cache@v6
+        with:
+          path: ~/toolchains/clang-20.0.0-r547379
+          key: exynos9810-google-clang-r547379-pinned-73e0cbd-v2
+
+      - name: Prepare Google Clang 20.0.0-r547379
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$HOME/toolchains/clang-20.0.0-r547379"
+          COMPILER_ROOT="$GITHUB_WORKSPACE/../compiler"
+          mkdir -p "$HOME/toolchains"
+          rm -rf "$COMPILER_ROOT"
+          ln -s "$HOME/toolchains" "$COMPILER_ROOT"
+
+          if [[ ! -x "$TOOLCHAIN/bin/clang" || ! -d "$TOOLCHAIN/lib" ]]; then
+            echo "Cache miss: downloading pinned Google Clang R547379..."
+            rm -rf "$TOOLCHAIN"
+            mkdir -p "$TOOLCHAIN"
+            curl -fL --retry 3 --retry-delay 5 \
+              "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz" \
+              -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C "$TOOLCHAIN"
+            rm -f /tmp/clang-r547379.tar.gz
+          else
+            echo "Cache hit: using restored Google Clang R547379."
+          fi
+
+          "$TOOLCHAIN/bin/clang" --version
+
+      - name: Build selected device(s)
+        shell: bash
+        env:
+          DEVICE_INPUT: ${{ inputs.device }}
+          CLEAN_INPUT: ${{ inputs.clean }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
+          TZ: Asia/Kolkata
+          CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          export CR_BUILD_DATE="$(date +%d.%m.%Y)"
+          echo "CR_BUILD_DATE=$CR_BUILD_DATE" >> "$GITHUB_ENV"
+
+          case "$DEVICE_INPUT" in
+            "S9 (G960F)") export CR_TARGET=1 ;;
+            "S9+ (G965F)") export CR_TARGET=2 ;;
+            "N9 (N960F)") export CR_TARGET=3 ;;
+            "All 3 Devices (Single Flashable ZIP)") export CR_TARGET=4 ;;
+            *) echo "ERROR: Unknown device selection: $DEVICE_INPUT"; exit 1 ;;
+          esac
+
+          case "$SELINUX_INPUT" in
+            "Enforcing") export CR_SELINUX_MODE=enforcing ;;
+            "Permissive") export CR_SELINUX_MODE=permissive ;;
+            *) echo "ERROR: Unknown SELinux selection: $SELINUX_INPUT"; exit 1 ;;
+          esac
+
+          case "$CLEAN_INPUT" in
+            "Yes") export CR_CLEAN=y ;;
+            "No") export CR_CLEAN=n ;;
+            *) echo "ERROR: Unknown clean selection: $CLEAN_INPUT"; exit 1 ;;
+          esac
+
+          # Remove stale artifacts so output verification only sees this run's files.
+          mkdir -p Apollo/Product
+          rm -f Apollo/Product/*.img Apollo/Product/*.zip
+
+          chmod +x trishul.sh
+          ./trishul.sh
+
+      - name: Verify output and stage artifact
+        shell: bash
+        env:
+          DEVICE_INPUT: ${{ inputs.device }}
+          SELINUX_INPUT: ${{ inputs.selinux }}
+          CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
+          TZ: Asia/Kolkata
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kernel-output"
+
+          if [[ ! -s include/linux/susfs.h || ! -s fs/susfs.c ]]; then
+            echo "ERROR: SUSFS v2.4.0 source is mandatory; required source files are missing."
+            exit 1
+          fi
+
+          SUSFS_VERSION="$(awk -F '"' '/^[[:space:]]*#define[[:space:]]+SUSFS_VERSION[[:space:]]+"/ { print $2; exit }' include/linux/susfs.h)"
+          if [[ "$SUSFS_VERSION" != "v2.4.0" ]]; then
+            echo "ERROR: Expected SUSFS v2.4.0, found '${SUSFS_VERSION:-missing}'."
+            exit 1
+          fi
+          EXPECT_SUSFS="yes"
+          echo "Verified mandatory SUSFS version: $SUSFS_VERSION"
+
+          if [[ "$DEVICE_INPUT" == "All 3 Devices (Single Flashable ZIP)" ]]; then
+            mapfile -t outputs < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' | sort)
+            if [[ "${#outputs[@]}" -ne 1 ]]; then
+              echo "ERROR: Expected exactly one all-device ZIP, found ${#outputs[@]}."
+              exit 1
+            fi
+            file_path="${outputs[0]}"
+            file_name="$(basename "$file_path")"
+            generated_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.zip"
+
+            expected_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
+
+            if [[ "$file_name" != "$generated_name" ]]; then
+              echo "ERROR: Expected original all-device ZIP $generated_name, got $file_name."
+              exit 1
+            fi
+            if [[ "$file_name" != "$expected_name" ]]; then
+              renamed_path="Apollo/Product/$expected_name"
+              mv -- "$file_path" "$renamed_path"
+              file_path="$renamed_path"
+              file_name="$expected_name"
+            fi
+            unzip -t "$file_path"
+
+            python3 - "$file_path" "$EXPECT_SUSFS" "$SELINUX_INPUT" <<'PY'
+          import sys
+          import zipfile
+
+          archive, expect_susfs = sys.argv[1], sys.argv[2]
+          required = {
+              "LICENSE",
+              "META-INF/com/google/android/update-binary",
+              "META-INF/com/google/android/updater-script",
+              "floyd/G960F-kernel",
+              "floyd/G960F-dtb",
+              "floyd/G965F-kernel",
+              "floyd/G965F-dtb",
+              "floyd/N960F-kernel",
+              "floyd/N960F-dtb",
+              "floyd/installer-info",
+              "floyd/tools/bsdiff",
+              "floyd/tools/busybox",
+              "floyd/tools/magiskboot",
+          }
+          roots_expected = {"LICENSE", "META-INF", "floyd"}
+
+          with zipfile.ZipFile(archive) as package:
+              entries = {name for name in package.namelist() if not name.endswith("/")}
+              roots = {name.split("/", 1)[0] for name in entries}
+              missing = sorted(required - entries)
+              unexpected = sorted(entries - required)
+              empty = sorted(name for name in required & entries if package.getinfo(name).file_size == 0)
+              if missing or unexpected or empty or roots != roots_expected:
+                  if missing:
+                      print("Missing ZIP entries:", *missing, sep="\n  ")
+                  if unexpected:
+                      print("Unexpected ZIP entries:", *unexpected, sep="\n  ")
+                  if empty:
+                      print("Empty ZIP entries:", *empty, sep="\n  ")
+                  print("ZIP roots:", sorted(roots))
+                  raise SystemExit("All-device flashable ZIP structure validation failed.")
+
+              installer = package.read("META-INF/com/google/android/update-binary").decode("utf-8", "replace")
+              for model in ("G960F", "G965F", "N960F"):
+                  if model not in installer:
+                      raise SystemExit(f"Installer is missing international device selector {model}.")
+              for model in ("G960N", "G965N", "N960N"):
+                  if model in installer:
+                      raise SystemExit(f"Installer unexpectedly includes non-international selector {model}.")
+
+              metadata = {}
+              for line in package.read("floyd/installer-info").decode("utf-8").splitlines():
+                  if "=" in line:
+                      key, value = line.split("=", 1)
+                      metadata[key] = value
+              required_metadata = ("LINUX_VERSION", "CR_VERSION", "KSU_VERSION", "SUSFS_VERSION", "SELINUX")
+              missing_metadata = [key for key in required_metadata if not metadata.get(key)]
+              if missing_metadata:
+                  raise SystemExit("Installer metadata missing: " + ", ".join(missing_metadata))
+              if metadata["SUSFS_VERSION"] != "v2.4.0":
+                  raise SystemExit("Installer metadata SUSFS mismatch: " + metadata["SUSFS_VERSION"])
+              if metadata["SELINUX"] != sys.argv[3]:
+                  raise SystemExit("Installer SELinux mode mismatch: expected " + sys.argv[3] + ", got " + metadata["SELINUX"])
+              if not metadata["KSU_VERSION"].startswith("v3.0.0 (35198)"):
+                  raise SystemExit("Unexpected SukiSU Nova version: " + metadata["KSU_VERSION"])
+
+          print("Verified flashable ZIP payloads and dynamic installer metadata.")
+          PY
+            if [[ "$file_name" != *"-$SELINUX_INPUT-SukiSU-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
+              echo "ERROR: All-device ZIP filename is missing the selected SELinux mode or SUSFS suffix."
+              exit 1
+            fi
+            if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
+              echo "ERROR: SUSFS is absent but the ZIP filename contains SUSFS."
+              exit 1
+            fi
+            cp -- "$file_path" "$RUNNER_TEMP/kernel-output/$file_name"
+            echo "ARTIFACT_NAME=$file_name" >> "$GITHUB_ENV"
+          else
+            mapfile -t outputs < <(find Apollo/Product -maxdepth 1 -type f -name '*.img' | sort)
+            if [[ "${#outputs[@]}" -ne 1 ]]; then
+              echo "ERROR: Expected exactly one device IMG, found ${#outputs[@]}."
+              exit 1
+            fi
+            file_path="${outputs[0]}"
+            file_name="$(basename "$file_path")"
+            case "$DEVICE_INPUT" in
+              "S9 (G960F)") expected_device="G960F" ;;
+              "S9+ (G965F)") expected_device="G965F" ;;
+              "N9 (N960F)") expected_device="N960F" ;;
+              *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
+            esac
+            generated_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.img"
+
+            expected_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
+            if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
+
+            if [[ "$file_name" != "$generated_name" ]]; then
+              echo "ERROR: Expected original device IMG $generated_name, got $file_name."
+              exit 1
+            fi
+            if [[ "$file_name" != "$expected_name" ]]; then
+              renamed_path="Apollo/Product/$expected_name"
+              mv -- "$file_path" "$renamed_path"
+              file_path="$renamed_path"
+              file_name="$expected_name"
+            fi
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
+              echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
+              exit 1
+            fi
+            if [[ "$EXPECT_SUSFS" == "no" && "$file_name" == *"SUSFS"* ]]; then
+              echo "ERROR: SUSFS is absent but the IMG filename contains SUSFS."
+              exit 1
+            fi
+            cp -- "$file_path" "$RUNNER_TEMP/kernel-output/$file_name"
+            echo "ARTIFACT_NAME=$file_name" >> "$GITHUB_ENV"
+          fi
+
+          test -s "$RUNNER_TEMP/kernel-output/$file_name"
+          echo "Verified build output: $file_name"
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/kernel-output/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
