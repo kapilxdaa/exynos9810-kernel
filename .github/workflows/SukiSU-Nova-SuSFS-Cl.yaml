@@ -1,5 +1,5 @@
-name: SukiSU-Nova-SuSFS-Cl
-run-name: SukiSU-Nova-SuSFS-Cl | ${{ inputs.source_branch }} | ${{ inputs.device }}
+name: SukiSU-Nova
+run-name: SukiSU-Nova | ${{ inputs.source_branch }} | ${{ inputs.device }}
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "sukisu"
+        default: "SukiSU-NOVA"
       device:
         description: "Select device / package"
         type: choice
