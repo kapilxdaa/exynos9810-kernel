@@ -1,0 +1,39 @@
+name: Mainline S9+ Test Build
+
+on:
+  push:
+    branches: [Trishul-main-claude]
+    paths: [.github/workflows/mainline-s9plus.yml]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Mainline source
+        uses: actions/checkout@v4
+        with:
+          repository: exynos9810-mainline-extras/android_kernel_samsung_exynos9810-mainline
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y make flex bison bc libssl-dev libelf-dev cpio
+          wget -qO llvm.sh https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh 19
+          sudo apt-get install -y llvm-19 lld-19
+
+      - name: Build
+        run: |
+          M="make O=out ARCH=arm64 LLVM=-19"
+          $M exynos9810_defconfig
+          ./scripts/config --file out/.config -d DEBUG_INFO_BTF
+          $M olddefconfig
+          $M -j$(nproc) Image dtbs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s9plus-mainline
+          path: |
+            out/.config
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/dts/exynos/exynos9810-star2lte*.dtb
