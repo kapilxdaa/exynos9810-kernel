@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "sukisu"
+        default: "DSACK-SukiSU-SUSFS"
       device:
         description: "Select device / package"
         type: choice
