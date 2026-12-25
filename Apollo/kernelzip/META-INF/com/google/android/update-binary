@@ -209,7 +209,7 @@ ui_print "- Cleaning temporary files..."
 rm -rf /tmp/floyd /tmp/floydKernel
 
 ui_print " "
-ui_print "Kernel installed successfully."
+ui_print "Installed successfully."
 ui_print "Reboot your device."
 ui_print "Enjoy!"
 ui_print " "
