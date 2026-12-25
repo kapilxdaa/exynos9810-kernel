@@ -1,5 +1,5 @@
-name: KazeSu-SuSfs-final
-run-name: KazeSu-SuSfs-final | ${{ inputs.source_branch }} | Fixed KazeSU v4.3.0 | ${{ inputs.device }}
+name: KazeSu-SuSfs
+run-name: KazeSu-SuSfs | ${{ inputs.source_branch }} | Fixed KazeSU v4.3.0 | ${{ inputs.device }}
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "DSACK-KazeSU"
+        default: "DSACK-KazeSU-SUSFS"
       device:
         description: "Select device / package"
         type: choice
