@@ -78,7 +78,7 @@ set_progress 0.10
 
 ui_print " "
 ui_print "==================================================="
-ui_print " Trishul-$RELEASE_DISPLAY Kernel for Exynos 9810"
+ui_print " $RELEASE_DISPLAY Kernel for Exynos 9810"
 ui_print " By kapilxda"
 ui_print "==================================================="
 ui_print " "
