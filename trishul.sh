@@ -87,7 +87,7 @@ case "$CR_SELINUX_MODE" in
 	*) echo " Unknown CR_SELINUX_MODE: $CR_SELINUX_MODE (use enforcing or permissive)"; exit 1 ;;
 esac
 
-# Filesystem selection: build exactly one filesystem variant.
+# Filesystem selection: ensure the requested filesystem is enabled.
 CR_FS_TYPE=${CR_FS_TYPE:-EROFS}
 CR_FS_TYPE=$(printf '%s' "$CR_FS_TYPE" | tr '[:lower:]' '[:upper:]')
 case "$CR_FS_TYPE" in
