@@ -113,6 +113,9 @@ jobs:
             grep -qx "KSU_VERSION=$code" trishul.sh
           fi
 
+          sed -i "s/^CR_VERSION=V1\.0$/CR_VERSION=V2.0/" trishul.sh
+          grep -qx "CR_VERSION=V2.0" trishul.sh
+
           echo "ROOT_TAG=$tag" >> "$GITHUB_ENV"
           echo "EXPECT_KSU=$expect" >> "$GITHUB_ENV"
           echo "Root: $ROOT_METHOD $expect"
@@ -230,11 +233,11 @@ jobs:
             fi
             file_path="${outputs[0]}"
             file_name="$(basename "$file_path")"
-            generated_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-${ROOT_TAG}"
+            generated_base="Trishul-V2.0-Exynos9810-$CR_BUILD_DATE-${ROOT_TAG}"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
             generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.zip"
 
-            expected_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-$SELINUX_INPUT-${ROOT_TAG}"
+            expected_base="Trishul-V2.0-Exynos9810-$CR_BUILD_DATE-$SELINUX_INPUT-${ROOT_TAG}"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
 
@@ -339,11 +342,11 @@ jobs:
               "N9 (N960F)") expected_device="N960F" ;;
               *) echo "ERROR: Unexpected single-device selection."; exit 1 ;;
             esac
-            generated_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-${ROOT_TAG}"
+            generated_base="Trishul-V2.0-$expected_device-$CR_BUILD_DATE-${ROOT_TAG}"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
             generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.img"
 
-            expected_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-$SELINUX_INPUT-${ROOT_TAG}"
+            expected_base="Trishul-V2.0-$expected_device-$CR_BUILD_DATE-$SELINUX_INPUT-${ROOT_TAG}"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
 
