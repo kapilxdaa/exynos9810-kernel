@@ -86,6 +86,14 @@ case "$CR_SELINUX_MODE" in
 	permissive) CR_SELINUX_LABEL="Permissive" ;;
 	*) echo " Unknown CR_SELINUX_MODE: $CR_SELINUX_MODE (use enforcing or permissive)"; exit 1 ;;
 esac
+
+# Filesystem selection: build exactly one filesystem variant.
+CR_FS_TYPE=${CR_FS_TYPE:-EROFS}
+CR_FS_TYPE=$(printf '%s' "$CR_FS_TYPE" | tr '[:lower:]' '[:upper:]')
+case "$CR_FS_TYPE" in
+	EXT4|EROFS) ;;
+	*) echo " Unknown CR_FS_TYPE: $CR_FS_TYPE (use EXT4 or EROFS)"; exit 1 ;;
+esac
 CR_KSU="y"
 CR_MKZIP="n"
 SUSFS_DETECTED="n"
@@ -210,6 +218,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
 	printf " %-16s - %s\n" "SELinux" "$CR_SELINUX_LABEL"
+	printf " %-16s - %s\n" "Filesystem" "$CR_FS_TYPE"
 	KSU_DISPLAY_VERSION=$(printf "%s" "$KSU_VERSION_FULL" | sed -E "s/^(v[0-9]+\.[0-9]+\.[0-9]+).*/\1/")
 	printf " %-16s - %s (%s)\n" "SukiSU Nova" "${KSU_DISPLAY_VERSION:-$KSU_VERSION_FULL}" "$KSU_VERSION"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
@@ -249,6 +258,15 @@ BUILD_GENERATE_CONFIG()
 		echo "# CONFIG_ALWAYS_PERMISSIVE is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
 	fi
 
+	echo " Selecting $CR_FS_TYPE filesystem"
+	if [ "$CR_FS_TYPE" = "EXT4" ]; then
+		echo "CONFIG_EXT4_FS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+		echo "# CONFIG_EROFS_FS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+	else
+		echo "# CONFIG_EXT4_FS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
+		echo "CONFIG_EROFS_FS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
+	fi
+
 	echo " Building SukiSU Nova"
 	if [ ! -f "$CR_KSU_MAKEFILE" ] || [ "$SUSFS_DETECTED" != "y" ]; then
 		echo " SukiSU Nova or SUSFS sources are missing. Abort "
@@ -259,8 +277,8 @@ BUILD_GENERATE_CONFIG()
 	echo "CONFIG_KSU_SUSFS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 
 	# LOCALVERSION is taken from CR_IMAGE_NAME, so the CI run number is added later
-	CR_IMAGE_NAME=$CR_IMAGE_NAME-SukiSU-SUSFS
-	zver=$zver-SukiSU-SUSFS
+	CR_IMAGE_NAME=$CR_IMAGE_NAME-SukiSU-SUSFS-$CR_FS_TYPE
+	zver=$zver-SukiSU-SUSFS-$CR_FS_TYPE
 	zver_installer=$zver
 	if [ -n "$CR_BUILD_RUN_NUMBER" ]; then
 		zver=$zver-R$CR_BUILD_RUN_NUMBER
@@ -315,6 +333,18 @@ BUILD_ZIMAGE()
 		echo " SELinux mode mismatch: wanted $CR_SELINUX_MODE, got $CR_GOT_MODE. Abort "
 		exit 1
 	fi
+	if [ "$CR_FS_TYPE" = "EXT4" ]; then
+		grep -q '^CONFIG_EXT4_FS=y' "$CR_DIR/.config" && ! grep -q '^CONFIG_EROFS_FS=y' "$CR_DIR/.config" || {
+			echo " Filesystem config mismatch: expected EXT4 only. Abort "
+			exit 1
+		}
+	else
+		grep -q '^CONFIG_EROFS_FS=y' "$CR_DIR/.config" && ! grep -q '^CONFIG_EXT4_FS=y' "$CR_DIR/.config" || {
+			echo " Filesystem config mismatch: expected EROFS only. Abort "
+			exit 1
+		}
+	fi
+	echo "Verified filesystem configuration: $CR_FS_TYPE"
 	echo "Make Kernel with $CR_COMPILER_ARG"
 	$compile -j$CR_JOBS
 	if [ ! -e "$CR_KERNEL" ]; then
@@ -533,6 +563,7 @@ CR_VERSION=$CR_NAME-$CR_VERSION
 KSU_VERSION=$KSU_DISPLAY_VERSION ($KSU_VERSION)
 SUSFS_VERSION=$SUSFS_VERSION
 SELINUX=$CR_SELINUX_LABEL
+FILESYSTEM=$CR_FS_TYPE
 EOF
 
 	# Final kernel build (N960F / crownlte)
