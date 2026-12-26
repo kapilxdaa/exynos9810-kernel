@@ -1,0 +1,43 @@
+name: Add submodules
+on:
+  push:
+    branches: [Trishul2.0]
+    paths: [.github/workflows/add-submodules.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  add:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Add pinned submodules and SukiSU patch
+        run: |
+          set -euo pipefail
+          add() {
+            if ! git ls-files -s -- "$2" | grep -q '^160000'; then
+              git submodule add "$1" "$2"
+            else
+              git submodule update --init "$2"
+            fi
+            git -C "$2" checkout -q "$3"
+            git add "$2"
+          }
+          add https://github.com/KernelSU-Next/KernelSU-Next KernelSU-Next b933b1f728116a456fbebf27b6a8772a640cdf23
+          add https://github.com/KazeSU/KazeSU KazeSU 62ec6a9dec4876ac99d7c482dd86a6d9fb95c50f
+          add https://github.com/SukiSU-Nova/SukiSU-Nova SukiSU 4bec532dd447e2852aa8932afa768255350c103a
+
+          # Save local SukiSU changes as a patch
+          tmp=$(mktemp -d)
+          mkdir -p "$tmp/a" "$tmp/b" patches
+          cp -r SukiSU/kernel "$tmp/a/kernel"
+          cp -r drivers/kernelsu "$tmp/b/kernel"
+          (cd "$tmp" && diff -ruN -x .clang-format -x .clangd -x setup.sh a b) > patches/sukisu-nova.patch || [ $? -eq 1 ]
+          git -C SukiSU apply --check ../patches/sukisu-nova.patch
+          git add -f patches/sukisu-nova.patch
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add pinned root submodules and SukiSU patch"
+          git push
