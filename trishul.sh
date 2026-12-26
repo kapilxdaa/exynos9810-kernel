@@ -259,11 +259,11 @@ BUILD_GENERATE_CONFIG()
 	fi
 
 	echo " Selecting $CR_FS_TYPE filesystem"
+	# Enable the selected filesystem without forcibly disabling the other.
+	# Some Exynos9810 configs/Kconfig selections retain both filesystem drivers.
 	if [ "$CR_FS_TYPE" = "EXT4" ]; then
 		echo "CONFIG_EXT4_FS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
-		echo "# CONFIG_EROFS_FS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
 	else
-		echo "# CONFIG_EXT4_FS is not set" >> "$CR_DEFCONFIG/tmp_defconfig"
 		echo "CONFIG_EROFS_FS=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	fi
 
@@ -334,13 +334,13 @@ BUILD_ZIMAGE()
 		exit 1
 	fi
 	if [ "$CR_FS_TYPE" = "EXT4" ]; then
-		grep -q '^CONFIG_EXT4_FS=y' "$CR_DIR/.config" && ! grep -q '^CONFIG_EROFS_FS=y' "$CR_DIR/.config" || {
-			echo " Filesystem config mismatch: expected EXT4 only. Abort "
+		grep -q '^CONFIG_EXT4_FS=y' "$CR_DIR/.config" || {
+			echo " Filesystem config mismatch: EXT4 was selected but is not enabled. Abort "
 			exit 1
 		}
 	else
-		grep -q '^CONFIG_EROFS_FS=y' "$CR_DIR/.config" && ! grep -q '^CONFIG_EXT4_FS=y' "$CR_DIR/.config" || {
-			echo " Filesystem config mismatch: expected EROFS only. Abort "
+		grep -q '^CONFIG_EROFS_FS=y' "$CR_DIR/.config" || {
+			echo " Filesystem config mismatch: EROFS was selected but is not enabled. Abort "
 			exit 1
 		}
 	fi
