@@ -305,7 +305,7 @@ BUILD_ZIMAGE()
 	echo "----------------------------------------------"
 	echo " "
 	echo "Building zImage for $CR_VARIANT"
-	export LOCALVERSION=-${CR_IMAGE_NAME%-SUSFS}
+	export LOCALVERSION=-${CR_NAME}-${CR_VERSION}-${CR_VARIANT}-${CR_DATE}
 	echo "Make $CR_CONFIG"
 	$compile $CR_CONFIG
 	# Stop if the generated .config does not match the requested SELinux mode
