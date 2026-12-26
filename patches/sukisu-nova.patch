@@ -1,0 +1,132 @@
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/Makefile b/kernel/Makefile
+--- a/kernel/Makefile	2026-12-26 16:53:54.614290951 +0000
++++ b/kernel/Makefile	2026-12-26 16:53:54.624290998 +0000
+@@ -55,33 +55,12 @@
+ endif
+ # ===== end preinit runner =====
+ 
+-REPO_OWNER  := SukiSU-Nova
+-REPO_NAME   := SukiSU-Nova
+-REPO_BRANCH := main
+-
+-VERSION_BASE    := 30000
+-VERSION_OFFSET  := 4001
+-
+-GIT_BIN  := /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin git
+-CURL_BIN := /usr/bin/env PATH="$$PATH":/usr/bin:/usr/local/bin curl
+-
+-KSU_SRC := $(if $(filter $(srctree),$(src)),$(src),$(srctree)/$(src))
+-KSU_SRC := $(if $(wildcard $(KSU_SRC)/../.git),$(KSU_SRC),$(MDIR))
+-
+-git_short_sha    = $(shell cd $(KSU_SRC) && $(GIT_BIN) rev-parse --short=8 HEAD 2>/dev/null)
+-git_branch       = $(shell cd $(KSU_SRC) && $(GIT_BIN) rev-parse --abbrev-ref HEAD 2>/dev/null)
+-git_commit_count = $(shell cd $(KSU_SRC) && $(GIT_BIN) rev-list --count $(REPO_BRANCH) 2>/dev/null)
+-git_latest_tag   = $(shell cd $(KSU_SRC) && $(GIT_BIN) describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+-
+-$(shell cd $(KSU_SRC) 2>/dev/null && [ -f ../.git/shallow ] && $(GIT_BIN) fetch --unshallow 2>/dev/null)
+-
+-GITHUB_API_BASE  := https://api.github.com/repos/$(REPO_OWNER)/$(REPO_NAME)
+-KSU_GITHUB_VER   := $(shell $(CURL_BIN) -s "$(GITHUB_API_BASE)/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"v?([^"]+)".*/\1/')
+-GITHUB_COMMITS   := $(shell $(CURL_BIN) -sI "$(GITHUB_API_BASE)/commits?sha=$(REPO_BRANCH)&per_page=1" 2>/dev/null | grep -i "link:" | sed -n 's/.*page=\([0-9]*\)>; rel="last".*/\1/p')
+-LOCAL_COUNT     := $(if $(GITHUB_COMMITS),$(GITHUB_COMMITS),$(git_commit_count))
+-KSU_VERSION     := $(if $(LOCAL_COUNT),$(shell expr $(VERSION_BASE) + $(LOCAL_COUNT) - $(VERSION_OFFSET)),13000)
+-VERSION_TAG     := $(or $(KSU_GITHUB_VER),$(git_latest_tag),3.0.0)
+-KSU_VERSION_FULL := $(if $(call git_short_sha),v$(VERSION_TAG)-$(call git_short_sha)@$(call git_branch),v$(VERSION_TAG)-$(REPO_NAME)-unknown@unknown)
++# Vendored from SukiSU-Nova "builtin" branch, commit 4bec532d.
++# Version is pinned: the source lives in the kernel tree, so it has no git
++# history of its own. 35198 matches the manager built from main at this time.
++REPO_NAME        := SukiSU-Nova
++KSU_VERSION      := 35198
++KSU_VERSION_FULL := v3.0.0-4bec532d@builtin
+ $(info -- $(REPO_NAME) version: $(KSU_VERSION) [$(KSU_VERSION_FULL)])
+ 
+ ccflags-y += -DKSU_VERSION=$(KSU_VERSION)
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/extension/kpm/kpm.c b/kernel/extension/kpm/kpm.c
+--- a/kernel/extension/kpm/kpm.c	2026-12-26 16:53:54.616290960 +0000
++++ b/kernel/extension/kpm/kpm.c	2026-12-26 16:53:54.624290998 +0000
+@@ -179,7 +179,7 @@
+     int result;
+     /* Called only through the manager_or_root-authorized extension ioctl. */
+     if (copy_from_user(&cmd, arg, sizeof(cmd))) return -EFAULT;
+-    if (!access_ok(u64_to_user_ptr(cmd.result_code), sizeof(result))) return -EFAULT;
++    if (!ksu_access_ok(u64_to_user_ptr(cmd.result_code), sizeof(result))) return -EFAULT;
+     result = handle_kpm(&cmd);
+     return copy_to_user(u64_to_user_ptr(cmd.result_code), &result, sizeof(result)) ? -EFAULT : 0;
+ }
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/extension/kpm/super_access.c b/kernel/extension/kpm/super_access.c
+--- a/kernel/extension/kpm/super_access.c	2026-12-26 16:53:54.616290960 +0000
++++ b/kernel/extension/kpm/super_access.c	2026-12-26 16:53:54.624290998 +0000
+@@ -166,7 +166,7 @@
+ #ifdef CONFIG_CGROUPS
+ DEFINE_MEMBER(task_struct, cgroups)
+ #endif
+-#ifdef CONFIG_SECURITY
++#if defined(CONFIG_SECURITY) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 1, 0)
+ DEFINE_MEMBER(task_struct, security)
+ #endif
+ DEFINE_MEMBER(task_struct, thread)
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/kernel_compat.h b/kernel/kernel_compat.h
+--- a/kernel/kernel_compat.h	2026-12-26 16:53:54.615290956 +0000
++++ b/kernel/kernel_compat.h	2026-12-26 16:53:54.626291007 +0000
+@@ -48,6 +48,28 @@
+ #define filp_open ksu_filp_open_compat
+ #endif
+ 
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 18, 0)
++#include <linux/vmalloc.h>
++static inline void *ksu_kvcalloc(size_t n, size_t size, gfp_t flags)
++{
++    if (size != 0 && n > SIZE_MAX / size)
++        return NULL;
++    return vzalloc(n * size);
++}
++#define kvcalloc ksu_kvcalloc
++#endif
++
++#ifndef KSU_COMPAT_HAS_CURRENT_SID
++#include "objsec.h"
++static inline u32 ksu_current_sid(void)
++{
++    const struct task_security_struct *tsec = current_security();
++
++    return tsec->sid;
++}
++#define current_sid ksu_current_sid
++#endif
++
+ #ifndef VERIFY_READ
+ #define ksu_access_ok(addr, size) access_ok(addr, size)
+ #else
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/kernel_includes.h b/kernel/kernel_includes.h
+--- a/kernel/kernel_includes.h	2026-12-26 16:53:54.615290956 +0000
++++ b/kernel/kernel_includes.h	2026-12-26 16:53:54.626291007 +0000
+@@ -5,7 +5,6 @@
+ #include <asm/current.h>
+ #include <asm/syscall.h>
+ #include <crypto/hash.h>
+-#include <generated/compile.h>
+ #include <generated/utsrelease.h>
+ #include <linux/aio.h>
+ #include <linux/anon_inodes.h>
+@@ -73,7 +72,9 @@
+ #include <linux/vmalloc.h>
+ #include <linux/tty.h>
+ #include <linux/kref.h>
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+ #include <linux/static_call.h>
++#endif
+ #include "arch.h"
+ #ifdef CONFIG_KSU_SUSFS
+ #include <linux/susfs.h>
+diff -ruN -x .clang-format -x .clangd -x setup.sh a/kernel/runtime/ksud.c b/kernel/runtime/ksud.c
+--- a/kernel/runtime/ksud.c	2026-12-26 16:53:54.621290984 +0000
++++ b/kernel/runtime/ksud.c	2026-12-26 16:53:54.630291026 +0000
+@@ -519,7 +519,7 @@
+     return 0;
+ }
+ 
+-int ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *count_ptr)
++int ksu_handle_sys_read(unsigned int fd)
+ {
+     struct file *file = fget(fd);
+     if (file) {

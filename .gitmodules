@@ -1,0 +1,9 @@
+[submodule "KernelSU-Next"]
+	path = KernelSU-Next
+	url = https://github.com/KernelSU-Next/KernelSU-Next
+[submodule "KazeSU"]
+	path = KazeSU
+	url = https://github.com/KazeSU/KazeSU
+[submodule "SukiSU"]
+	path = SukiSU
+	url = https://github.com/SukiSU-Nova/SukiSU-Nova
