@@ -8,7 +8,7 @@ on:
         description: "Source branch name"
         type: string
         required: true
-        default: "Trishul"
+        default: "Trishul-erofs"
       device:
         description: "Select device / package"
         type: choice
@@ -19,6 +19,14 @@ on:
           - "S9+ (G965F)"
           - "N9 (N960F)"
           - "All 3 Devices (Single Flashable ZIP)"
+      filesystem:
+        description: "Select kernel filesystem support"
+        type: choice
+        required: true
+        default: "EROFS"
+        options:
+          - "EXT4"
+          - "EROFS"
       selinux:
         description: "Select SELinux mode"
         type: choice
@@ -117,6 +125,7 @@ jobs:
           DEVICE_INPUT: ${{ inputs.device }}
           CLEAN_INPUT: ${{ inputs.clean }}
           SELINUX_INPUT: ${{ inputs.selinux }}
+          FS_INPUT: ${{ inputs.filesystem }}
           TZ: Asia/Kolkata
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
         run: |
@@ -138,6 +147,12 @@ jobs:
             *) echo "ERROR: Unknown SELinux selection: $SELINUX_INPUT"; exit 1 ;;
           esac
 
+          case "$FS_INPUT" in
+            "EXT4") export CR_FS_TYPE=EXT4 ;;
+            "EROFS") export CR_FS_TYPE=EROFS ;;
+            *) echo "ERROR: Unknown filesystem selection: $FS_INPUT"; exit 1 ;;
+          esac
+
           case "$CLEAN_INPUT" in
             "Yes") export CR_CLEAN=y ;;
             "No") export CR_CLEAN=n ;;
@@ -156,6 +171,7 @@ jobs:
         env:
           DEVICE_INPUT: ${{ inputs.device }}
           SELINUX_INPUT: ${{ inputs.selinux }}
+          FS_INPUT: ${{ inputs.filesystem }}
           CR_BUILD_RUN_NUMBER: ${{ github.run_number }}
           TZ: Asia/Kolkata
         run: |
@@ -185,10 +201,12 @@ jobs:
             file_name="$(basename "$file_path")"
             generated_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_base="$generated_base-$FS_INPUT"
             generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.zip"
 
             expected_base="Trishul-V1.0-Exynos9810-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_base="$expected_base-$FS_INPUT"
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.zip"
 
             if [[ "$file_name" != "$generated_name" ]]; then
@@ -203,7 +221,7 @@ jobs:
             fi
             unzip -t "$file_path"
 
-            python3 - "$file_path" "$EXPECT_SUSFS" "$SELINUX_INPUT" <<'PY'
+            python3 - "$file_path" "$EXPECT_SUSFS" "$SELINUX_INPUT" "$FS_INPUT" <<'PY'
           import sys
           import zipfile
 
@@ -254,7 +272,7 @@ jobs:
                   if "=" in line:
                       key, value = line.split("=", 1)
                       metadata[key] = value
-              required_metadata = ("LINUX_VERSION", "CR_VERSION", "KSU_VERSION", "SUSFS_VERSION", "SELINUX")
+              required_metadata = ("LINUX_VERSION", "CR_VERSION", "KSU_VERSION", "SUSFS_VERSION", "SELINUX", "FILESYSTEM")
               missing_metadata = [key for key in required_metadata if not metadata.get(key)]
               if missing_metadata:
                   raise SystemExit("Installer metadata missing: " + ", ".join(missing_metadata))
@@ -262,12 +280,14 @@ jobs:
                   raise SystemExit("Installer metadata SUSFS mismatch: " + metadata["SUSFS_VERSION"])
               if metadata["SELINUX"] != sys.argv[3]:
                   raise SystemExit("Installer SELinux mode mismatch: expected " + sys.argv[3] + ", got " + metadata["SELINUX"])
+              if metadata["FILESYSTEM"] != sys.argv[4]:
+                  raise SystemExit("Installer filesystem mismatch: expected " + sys.argv[4] + ", got " + metadata["FILESYSTEM"])
               if not metadata["KSU_VERSION"].startswith("v3.0.0 (35198)"):
                   raise SystemExit("Unexpected SukiSU Nova version: " + metadata["KSU_VERSION"])
 
           print("Verified flashable ZIP payloads and dynamic installer metadata.")
           PY
-            if [[ "$file_name" != *"-$SELINUX_INPUT-SukiSU-SUSFS-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
+            if [[ "$file_name" != *"-$SELINUX_INPUT-SukiSU-SUSFS-$FS_INPUT-R${CR_BUILD_RUN_NUMBER}.zip" ]]; then
               echo "ERROR: All-device ZIP filename is missing the selected SELinux mode or SUSFS suffix."
               exit 1
             fi
@@ -293,10 +313,12 @@ jobs:
             esac
             generated_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then generated_base="$generated_base-SUSFS"; fi
+            generated_base="$generated_base-$FS_INPUT"
             generated_name="$generated_base-R$CR_BUILD_RUN_NUMBER.img"
 
             expected_base="Trishul-V1.0-$expected_device-$CR_BUILD_DATE-$SELINUX_INPUT-SukiSU"
             if [[ "$EXPECT_SUSFS" == "yes" ]]; then expected_base="$expected_base-SUSFS"; fi
+            expected_base="$expected_base-$FS_INPUT"
             expected_name="$expected_base-R$CR_BUILD_RUN_NUMBER.img"
 
             if [[ "$file_name" != "$generated_name" ]]; then
@@ -309,7 +331,7 @@ jobs:
               file_path="$renamed_path"
               file_name="$expected_name"
             fi
-            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
+            if [[ "$EXPECT_SUSFS" == "yes" && "$file_name" != *"-SUSFS-$FS_INPUT-R${CR_BUILD_RUN_NUMBER}.img" ]]; then
               echo "ERROR: SUSFS is present but the IMG filename has no SUSFS suffix."
               exit 1
             fi
