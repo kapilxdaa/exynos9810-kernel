@@ -156,5 +156,7 @@ toolchain/*
 
 # kernelsu
 drivers/kernelsu/*
-
-
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml
+!.github/workflows/*.yaml
