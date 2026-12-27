@@ -3,79 +3,43 @@
 # Licensed under CC BY-NC-SA 4.0
 # https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-device=$(cat /proc/cmdline | sed 's/ /\n/g' | grep "androidboot.bootloader")
-if [ ! $device ] ; then
-    device=$1
-fi
-
-if [[ $2 = 0 ]]; then
+if [ "${2:-}" = "0" ]; then
     OUTFD="/dev/null"
 else
-    OUTFD="/proc/self/fd/$2"
+    OUTFD="/proc/self/fd/${2:-1}"
 fi
-ZIP=$3
+ZIP="${3:-}"
+[ -n "$ZIP" ] || { echo "Missing installer ZIP path"; exit 1; }
 
 ui_print() {
-        echo -n -e "ui_print $1\n" > $OUTFD
-        echo -n -e "ui_print\n" > $OUTFD
+    printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
 }
 
-
-if echo $device | grep '[GN]96[05][FN]'; then
-    # Cleanup
-    cd /tmp
-    rm -rf floyd
-    unzip -o "$ZIP"
-    chmod 755 /tmp/floyd/tools/*
-    cd /tmp/floyd
-
-    bb=/tmp/floyd/tools/busybox
-    boot=$($bb find /dev/block/platform -iname boot)
-
-    
-    ui_print " "
-    ui_print "fkv Installer"
-    ui_print " "
-
-    ui_print "==================================================="
-ui_print " Supported Only International Models"
-ui_print " SM-G960F / SM-G965F / SM-N960F"
-ui_print "==================================================="
-ui_print " "
-
+CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
 BOOTLOADER="$(getprop ro.bootloader 2>/dev/null)"
-[ -z "$BOOTLOADER" ] && BOOTLOADER="$(getprop ro.boot.bootloader 2>/dev/null)"
-
+[ -n "$BOOTLOADER" ] || BOOTLOADER="$(getprop ro.boot.bootloader 2>/dev/null)"
 DEVICE_MODEL="$(getprop ro.product.vendor.model 2>/dev/null)"
-[ -z "$DEVICE_MODEL" ] && DEVICE_MODEL="$(getprop ro.product.model 2>/dev/null)"
+[ -n "$DEVICE_MODEL" ] || DEVICE_MODEL="$(getprop ro.product.model 2>/dev/null)"
+PRODUCT_DEVICE="$(getprop ro.product.device 2>/dev/null)"
+device="$CMDLINE $BOOTLOADER $DEVICE_MODEL $PRODUCT_DEVICE"
 
-case "\$device" in
-  *G960F*)
-    DEVICE_NAME="Galaxy S9"
-    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-G960F"
-    mv G960F-kernel kernel
-    mv G960F-dtb extra
+case "$DEVICE_SUFFIX" in
+  G960F)
+    DEVICE_MODEL="${DEVICE_MODEL:-SM-G960F}"
+    cp G960F-kernel kernel || exit 1
+    cp G960F-dtb extra || exit 1
     ;;
-  *G965F*)
-    DEVICE_NAME="Galaxy S9+"
-    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-G965F"
-    ./tools/bspatch G960F-kernel kernel G965F-kernel
-    ./tools/bspatch G960F-dtb extra G965F-dtb
-    ;;
-  *N960F*)
-    DEVICE_NAME="Galaxy Note9"
-    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-N960F"
-    ./tools/bspatch G960F-kernel kernel N960F-kernel
-    ./tools/bspatch G960F-dtb extra N960F-dtb
-    ;;
-  *)
-    ui_print "!! Device is not supported, aborting..."
-    exit 1
+  G965F|N960F)
+    [ -s "G960F-kernel" ] && [ -s "G960F-dtb" ] || { ui_print "!! Base G960F payload missing"; exit 1; }
+    ./tools/bspatch G960F-kernel kernel "$DEVICE_SUFFIX-kernel" || { ui_print "!! Kernel patch failed"; exit 1; }
+    ./tools/bspatch G960F-dtb extra "$DEVICE_SUFFIX-dtb" || { ui_print "!! DTB patch failed"; exit 1; }
+    DEVICE_MODEL="${DEVICE_MODEL:-SM-$DEVICE_SUFFIX}"
     ;;
 esac
+[ -s kernel ] && [ -s extra ] || { ui_print "!! Kernel/DTB payload missing"; exit 1; }
 
-ui_print "- Device     : \$DEVICE_NAME"
-ui_print "- Model      : \$DEVICE_MODEL"
+ui_print "- Device     : $DEVICE_NAME"
+ui_print "- Model      : $DEVICE_MODEL"
 [ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
 ui_print " "
 ui_print "Kernel Version  : __KERNEL_VER__"
@@ -88,13 +52,14 @@ ui_print " "
     ui_print "- Installing DS-ACK-V1 Kernel"
     cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
     cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
-    dd if=$boot of=/tmp/floydKernel/old-boot.img bs=4096
-    ./imgtool unpack old-boot.img
-    rm -rf kernel && cp /tmp/floyd/kernel kernel
-    rm -rf extra && cp /tmp/floyd/extra extra
-    ./imgtool repack -n old-boot.img
-    cp new-boot.img /tmp/floyd/boot.img
-    dd if=/tmp/floyd/boot.img of=$boot bs=4096
+    dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || exit 1
+    ./imgtool unpack old-boot.img || { ui_print "!! Boot image unpack failed"; exit 1; }
+    cp /tmp/floyd/kernel kernel || exit 1
+    cp /tmp/floyd/extra extra || exit 1
+    ./imgtool repack -n old-boot.img || { ui_print "!! Boot image repack failed"; exit 1; }
+    [ -s new-boot.img ] || { ui_print "!! Repacked boot image missing"; exit 1; }
+    cp new-boot.img /tmp/floyd/boot.img || exit 1
+    dd if=/tmp/floyd/boot.img of="$boot" bs=4096 || { ui_print "!! Boot partition write failed"; exit 1; }
     sleep 1
 
     ui_print "- Cleaning leftovers.."
