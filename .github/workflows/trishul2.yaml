@@ -101,7 +101,9 @@ jobs:
           ln -s "../$dir/kernel" drivers/kernelsu
 
           if [[ "$dir" == "KernelSU-Next" ]]; then
-            code=$((30000 + $(git -C "$dir" rev-list --count HEAD) + 289))
+            # versionCode of the official v3.4.2 manager
+            code=33355
+            echo "KSU_VERSION_OVERRIDE=$code" >> "$GITHUB_ENV"
             expect="v3.4.2 ($code)"
             sed -i \
               -e "s/^KSU_VERSION=\$(awk .*/KSU_VERSION=$code/" \
