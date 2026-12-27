@@ -3,22 +3,40 @@ name: Build Exynos9810 Kernel (Clang 20 + SUSFS)
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: '1=starlte(G960F), 2=star2lte(G965F), 3=crownlte(N960F), 7=F-series ZIP all'
+      device:
+        description: 'Select target device (4 = all F-series flashable ZIP)'
+        type: choice
         required: true
-        default: '2'
-      ksu:
-        description: 'KernelSU-Next (y/n)'
-        required: true
-        default: 'y'
+        default: 'star2lte (G965F)'
+        options:
+          - 'starlte (G960F)'
+          - 'star2lte (G965F)'
+          - 'crownlte (N960F)'
+          - 'all-fseries (G960F/G965F/N960F)'
       selinux:
-        description: 'SELinux (2=Enforcing, 1=Permissive)'
+        description: 'SELinux mode'
+        type: choice
         required: true
-        default: '2'
+        default: 'Enforcing'
+        options:
+          - 'Enforcing'
+          - 'Permissive'
+      clean:
+        description: 'Clean build before compile'
+        type: choice
+        required: true
+        default: 'n'
+        options:
+          - 'n'
+          - 'y'
       mkzip:
-        description: 'Build Flashable ZIP (y/n)'
+        description: 'Build flashable ZIP'
+        type: choice
         required: true
         default: 'y'
+        options:
+          - 'y'
+          - 'n'
 
 jobs:
   build:
@@ -49,14 +67,29 @@ jobs:
             "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
           tar -xzf /tmp/clang20.tar.gz -C ../compiler/clang-20.0.0-r547379
 
+      - name: Resolve build inputs
+        id: meta
+        run: |
+          case "${{ inputs.device }}" in
+            "starlte (G960F)")  echo "target=1" >> "$GITHUB_OUTPUT" ;;
+            "star2lte (G965F)") echo "target=2" >> "$GITHUB_OUTPUT" ;;
+            "crownlte (N960F)") echo "target=3" >> "$GITHUB_OUTPUT" ;;
+            *)                  echo "target=4" >> "$GITHUB_OUTPUT" ;;
+          esac
+          if [ "${{ inputs.selinux }}" = "Permissive" ]; then
+            echo "selinux=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "selinux=2" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Apollo build
         env:
           CI_NON_INTERACTIVE: "1"
-          CR_TARGET: "${{ inputs.target }}"
+          CR_TARGET: "${{ steps.meta.outputs.target }}"
           CR_COMPILER: "4"
-          CR_SELINUX: "${{ inputs.selinux }}"
-          CR_KSU: "${{ inputs.ksu }}"
-          CR_CLEAN: "n"
+          CR_SELINUX: "${{ steps.meta.outputs.selinux }}"
+          CR_KSU: "y"
+          CR_CLEAN: "${{ inputs.clean }}"
           CR_MKZIP: "${{ inputs.mkzip }}"
           KSU_MANUAL_HOOK: "y"
           CONFIG_KSU_MANUAL_HOOK: "y"

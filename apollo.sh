@@ -516,6 +516,11 @@ export -n "CONFIG_MACH_EXYNOS9810_STAR2LTE_EUR_OPEN"
 CR_TARGET=3
 BUILD
 export -n "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN"
+if [ "$CR_MKZIP" = "y" ]; then
+  echo "----------------------------------------------"
+  echo " Packing All F-Series Flashable ZIP "
+  PACK_KERNEL_ZIP
+fi
 }
 
 # Preconfigured Debug build
@@ -736,7 +741,7 @@ echo "8) Build GitHub Release ZIPs (4 ZIPs)"
 echo ""
 echo "9) Abort"
 echo "----------------------------------------------"
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_TARGET="${CR_TARGET:-2}"; else read -p "Please select your build target (1-9) > " CR_TARGET; fi
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_TARGET="${CR_TARGET:-2}"; else read -p "Please select your build target (1-4) > " CR_TARGET; fi
 echo "----------------------------------------------"
 
 if [ "$CR_TARGET" = "9" ]; then
@@ -805,7 +810,7 @@ if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
 fi
 
 # Call functions
-if [ "$CR_TARGET" = "7" ]; then
+if [ "$CR_TARGET" = "4" ]; then
 echo " "
 if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_MKZIP="${CR_MKZIP:-y}"; else read -p "Build Flashable ZIP ? (y/n) > " CR_MKZIP; fi
 echo " "
