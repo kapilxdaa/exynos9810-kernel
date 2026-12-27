@@ -551,27 +551,13 @@ INJECT_ZIP_METADATA() {
   local ub="$CR_OUTZIP/META-INF/com/google/android/update-binary"
   [ -f "$ub" ] || { echo "Installer update-binary missing."; return 1; }
   local k_ver r_ver ksu_ver susfs_ver selinux_stat
-    k_ver=$(awk -F'= *' '/^VERSION =/{v=$2} /^PATCHLEVEL =/{p=$2} /^SUBLEVEL =/{s=$2} END{print v"."p"."s}' Makefile)
-  r_ver="\${CR_VERSION:-unknown}"
-  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
-    ksu_ver="v3.4.2 (33355)"
-  else
-    ksu_ver="disabled"
-  fi
-  susfs_ver=$(grep -oE 'SUSFS_VERSION[[:space:]]+"[^"]+"' include/linux/susfs.h 2>/dev/null | head -n1 | sed -E 's/.*"(.*)"/\1/')
-  [ -z "$susfs_ver" ] && susfs_ver="unknown"
-  if [ "\$CR_SELINUX" = "1" ]; then
-    selinux_stat="Permissive"
-  else
-    selinux_stat="Enforcing"
-  fi
-  sed -i \
-    -e "s|__KERNEL_VER__|\${k_ver}|g" \
-    -e "s|__RELEASE_VER__|\${r_ver}|g" \
-    -e "s|__KSU_VER__|\${ksu_ver}|g" \
-    -e "s|__SUSFS_VER__|\${susfs_ver}|g" \
-    -e "s|__SELINUX_STAT__|\${selinux_stat}|g" \
-    "$ub"
+  k_ver=$(awk -F'= *' '/^VERSION =/{v=$2} /^PATCHLEVEL =/{p=$2} /^SUBLEVEL =/{s=$2} END{print v"."p"."s}' Makefile)
+  r_ver="$CR_VERSION"
+  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then ksu_ver="v3.4.2 (33355)"; else ksu_ver="disabled"; fi
+  susfs_ver=$(sed -n 's/.*SUSFS_VERSION[[:space:]]*"\([^"]*\)".*/\1/p' include/linux/susfs.h | head -n1)
+  [ -n "$susfs_ver" ] || susfs_ver="unknown"
+  if [ "$CR_SELINUX" = "1" ]; then selinux_stat="Permissive"; else selinux_stat="Enforcing"; fi
+  sed -i -e "s|__KERNEL_VER__|${k_ver}|g" -e "s|__RELEASE_VER__|${r_ver}|g" -e "s|__KSU_VER__|${ksu_ver}|g" -e "s|__SUSFS_VER__|${susfs_ver}|g" -e "s|__SELINUX_STAT__|${selinux_stat}|g" "$ub"
 }
 
 PACK_KERNEL_ZIP() {
@@ -592,11 +578,11 @@ if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed"; then
 		sudo apt install -y bsdiff
 		if ! dpkg-query -W -f='${Status}' bsdiff | grep "ok installed"; then
 			echo "Failed to install bsdiff. Please try installing it manually."
-			exit 0;
+			exit 1;
 		fi
 	else
 		echo "Please install bsdiff with sudo apt install bsdiff and try again."
-		exit 0;
+		exit 1;
 	fi
 fi
 
@@ -634,15 +620,15 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
         echo " Abort "
         exit 1;
 	else
-		bsdiff $CR_BASE_KERNEL $CR_KERNEL $CR_OUTZIP/floyd/$CR_VARIANT-kernel
-		if [ ! -e $CR_OUTZIP/floyd/$CR_VARIANT-kernel ]; then
+		bsdiff "$CR_BASE_KERNEL" "$CR_KERNEL" "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" || exit 1
+		if [ ! -s "$CR_OUTZIP/floyd/$CR_VARIANT-kernel" ]; then
 			echo "ERROR: bsdiff $CR_BASE_KERNEL $CR_KERNEL $CR_OUTZIP/floyd/$CR_VARIANT-kernel Failed!"
-			exit 0;
+			exit 1;
 		fi
-		bsdiff $CR_BASE_DTB $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb
-		if [ ! -e $CR_OUTZIP/floyd/$CR_VARIANT-kernel ]; then
+		bsdiff "$CR_BASE_DTB" "$CR_DTB" "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" || exit 1
+		if [ ! -s "$CR_OUTZIP/floyd/$CR_VARIANT-dtb" ]; then
 			echo "ERROR: bsdiff $CR_BASE_KERNEL $CR_DTB $CR_OUTZIP/floyd/$CR_VARIANT-dtb Failed!"
-			exit 0;
+			exit 1;
 		fi
 	fi
 fi
