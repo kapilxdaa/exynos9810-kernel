@@ -106,6 +106,24 @@ jobs:
           set -euo pipefail
           ./apollo.sh 2>&1 | tee build.log
 
+      - name: Validate build outputs
+        env:
+          TARGET: "${{ steps.meta.outputs.target }}"
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "4" ]; then
+            mapfile -t zips < <(find Apollo/Product -maxdepth 1 -type f -name '*.zip' -size +0c)
+            test "${#zips[@]}" -eq 1
+            unzip -tq "${zips[0]}"
+            entries="$(unzip -Z1 "${zips[0]}")"
+            for required in LICENSE META-INF/com/google/android/update-binary META-INF/com/google/android/updater-script floyd/G960F-kernel floyd/G960F-dtb floyd/G965F-kernel floyd/G965F-dtb floyd/N960F-kernel floyd/N960F-dtb floyd/tools/busybox floyd/tools/bspatch floyd/tools/magiskboot; do
+              grep -Fxq "$required" <<< "$entries"
+            done
+          else
+            mapfile -t images < <(find Apollo/Out -maxdepth 1 -type f -name '*.img' -size +0c)
+            test "${#images[@]}" -eq 1
+          fi
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
