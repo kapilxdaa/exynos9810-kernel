@@ -594,7 +594,7 @@ if [ "$CR_TARGET" = "1" ]; then # Always must run ONCE during BUILD_ALL otherwis
 	echo " Clean Out directory "
 	echo " "
 	rm -rf $CR_OUTZIP
-	cp -r $CR_ZIP $CR_OUTZIP
+	cp -r "$CR_ZIP" "$CR_OUTZIP" || exit 1
 	echo " "
 	echo " Copying $CR_BASE_KERNEL "
 	echo " Copying $CR_BASE_DTB "
@@ -604,8 +604,8 @@ if [ "$CR_TARGET" = "1" ]; then # Always must run ONCE during BUILD_ALL otherwis
         exit 1;
         echo " Abort "
 	else
-        cp $CR_KERNEL $CR_BASE_KERNEL
-        cp $CR_DTB $CR_BASE_DTB
+        cp "$CR_KERNEL" "$CR_BASE_KERNEL" || exit 1
+        cp "$CR_DTB" "$CR_BASE_DTB" || exit 1
 	fi
 	# Set kernel version
 fi
@@ -634,8 +634,8 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
 fi
 if [ "$CR_TARGET" = "3" ]; then # Final kernel build (N960F)
 	echo " Generating ZIP Package for $CR_NAME-$CR_VERSION-$CR_DATE"
-	sed -i "s/fkv/$zver/g" $CR_OUTZIP/META-INF/com/google/android/update-binary
-          INJECT_ZIP_METADATA
+	# Metadata placeholders are injected below after the final package is assembled.
+          INJECT_ZIP_METADATA || exit 1
 	cd "$CR_OUTZIP" && zip -qr "$CR_PRODUCT/$zver.zip" . && cd "$CR_DIR" || exit 1
           [ -s "$CR_PRODUCT/$zver.zip" ] || exit 1
           unzip -tq "$CR_PRODUCT/$zver.zip" || exit 1
