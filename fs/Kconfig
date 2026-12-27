@@ -4,6 +4,14 @@
 
 menu "File systems"
 
+config KSU_SUSFS
+	bool "KernelSU SUSFS support"
+	depends on KSU
+	default y
+	help
+	  Enable the SUSFS filesystem integration used by KernelSU-Next.
+
+
 # Use unaligned word dcache accesses
 config DCACHE_WORD_ACCESS
        bool
