@@ -65,27 +65,23 @@ export $CR_ARCH
 # Device specific Variables [SM-G960X]
 CR_CONFIG_G960=starlte_defconfig
 CR_VARIANT_G960F=G960F
-CR_VARIANT_G960N=G960N
 # Device specific Variables [SM-G965X]
 CR_CONFIG_G965=star2lte_defconfig
 CR_VARIANT_G965F=G965F
-CR_VARIANT_G965N=G965N
 # Device specific Variables [SM-N960X]
 CR_CONFIG_N960=crownlte_defconfig
 CR_VARIANT_N960F=N960F
-CR_VARIANT_N960N=N960N
 # Common configs
 CR_CONFIG_9810=exynos9810_defconfig
 CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
-CR_CONFIG_KOR=kor_defconfig
 CR_SELINUX="2"
 CR_KSU="n"
 CR_CLEAN="n"
 # Default Compilation
-DEFAULT_TARGET=3   # crownlte
-DEFAULT_COMPILER=3 # clang18
+DEFAULT_TARGET=2   # star2lte (G965F)
+DEFAULT_COMPILER=4 # clang20
 DEFAULT_SELINUX=2  # enforce
 DEFAULT_KSU=y      # enabled
 DEFAULT_CLEAN=n    # dirty
@@ -138,7 +134,7 @@ if [ $CR_COMPILER != "8" ]; then
 		echo " $CR_CLANG compiler is missing"
 		echo " "
 		echo " "
-		read -p "Download Toolchain ? (y/n) > " TC_DL
+		if [ -n "${GITHUB_ACTIONS:-}" ]; then TC_DL="n"; else read -p "Download Toolchain ? (y/n) > " TC_DL; fi
 		if [ $TC_DL = "y" ]; then
 			echo "Checking URL validity..."
 			URL=$CR_CLANG_URL
@@ -259,6 +255,8 @@ BUILD_OPTIONS()
 	fi
 	echo "----------------------------------------------"
 	echo " Apollo Kernel Build Options "
+		SUSFS_VERSION=$(grep -oE 'SUSFS_VERSION\s+"[^"]+"' include/linux/susfs.h 2>/dev/null | head -n1 | sed -E 's/.*"(.*)"/\1/')
+		[ -z "$SUSFS_VERSION" ] && SUSFS_VERSION="unknown"
 	echo " "
 	echo " Kernel		- $CR_IMAGE_NAME"
 	echo " Device		- $CR_VARIANT"
@@ -503,50 +501,12 @@ BUILD()
 		CR_VARIANT=$CR_VARIANT_N960F
 		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN=y"
 	fi
-	if [ "$CR_TARGET" = "4" ]; then
-		echo " Galaxy S9 KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G960
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G960N
-		export "CONFIG_MACH_EXYNOS9810_STARLTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "5" ]; then
-		echo " Galaxy S9+ KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_G965
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_G965N
-		export "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR=y"
-	fi
-	if [ "$CR_TARGET" = "6" ]
-	then
-		echo " Galaxy Note9 KOR"
-		CR_CONFIG_SPLIT=$CR_CONFIG_N960
-		CR_CONFIG_REGION=$CR_CONFIG_KOR
-		CR_VARIANT=$CR_VARIANT_N960N
-		export "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR=y"
-	fi	
-	CR_CONFIG=$CR_CONFIG_9810
-	BUILD_COMPILER
-	BUILD_CLEAN
-	BUILD_IMAGE_NAME
-	BUILD_GENERATE_CONFIG
-	# Print build options
-	BUILD_OPTIONS
-	BUILD_ZIMAGE
-	BUILD_DTB
-	if [ "$CR_MKZIP" = "y" ]; then # Allow Zip Package for mass compile only
-	echo " Start Build ZIP Process "
-	PACK_KERNEL_ZIP
-	else
-	PACK_BOOT_IMG
-	BUILD_OUT
-	fi
 }
 
 # Multi-Target Build Function
 BUILD_ALL(){
 echo "----------------------------------------------"
-echo " Compiling ALL targets "
+echo " Compiling F-Series targets (starlte, star2lte, crownlte) "
 CR_TARGET=1
 BUILD
 export -n "CONFIG_MACH_EXYNOS9810_STARLTE_EUR_OPEN"
@@ -556,15 +516,6 @@ export -n "CONFIG_MACH_EXYNOS9810_STAR2LTE_EUR_OPEN"
 CR_TARGET=3
 BUILD
 export -n "CONFIG_MACH_EXYNOS9810_CROWNLTE_EUR_OPEN"
-CR_TARGET=4
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_STARLTE_KOR"
-CR_TARGET=5
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_STAR2LTE_KOR"
-CR_TARGET=6
-BUILD
-export -n "CONFIG_MACH_EXYNOS9810_CROWNLTE_KOR"
 }
 
 # Preconfigured Debug build
@@ -572,14 +523,14 @@ BUILD_DEBUG(){
 echo "----------------------------------------------"
 echo " DEBUG : Debug build initiated "
 CR_TARGET=5
-CR_COMPILER=3
+CR_COMPILER=4
 CR_SELINUX=0
 CR_KSU="y"
 CR_CLEAN="n"
 echo " DEBUG : Set Build options "
 echo " DEBUG : Variant  : $CR_VARIANT_N960F"
-echo " DEBUG : Compiler : Clang 18"
-echo " DEBUG : Selinux  : $CR_SELINUX Enforcing"
+echo " DEBUG : Compiler : Clang 20"
+echo " DEBUG : Selinux  : $CR_SELINUX (Debug)"
 echo " DEBUG : Clean    : $CR_CLEAN"
 echo "----------------------------------------------"
 BUILD
@@ -645,6 +596,34 @@ exit 0;
 }
 
 # Pack All Images into ZIP
+
+INJECT_ZIP_METADATA() {
+  local ub="\$CR_OUTZIP/META-INF/com/google/android/update-binary"
+  [ -f "\$ub" ] || return 0
+  local k_ver r_ver ksu_ver susfs_ver selinux_stat
+    k_ver=$(awk -F'= *' '/^VERSION =/{v=$2} /^PATCHLEVEL =/{p=$2} /^SUBLEVEL =/{s=$2} END{print v"."p"."s}' Makefile)
+  r_ver="\${CR_VERSION:-unknown}"
+  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+    ksu_ver=$(git -C KernelSU-Next describe --tags --always 2>/dev/null || echo "enabled")
+  else
+    ksu_ver="disabled"
+  fi
+  susfs_ver=$(grep -oE 'SUSFS_VERSION[[:space:]]+"[^"]+"' include/linux/susfs.h 2>/dev/null | head -n1 | sed -E 's/.*"(.*)"/\1/')
+  [ -z "\$susfs_ver" ] && susfs_ver="unknown"
+  if [ "\$CR_SELINUX" = "1" ]; then
+    selinux_stat="Permissive"
+  else
+    selinux_stat="Enforcing"
+  fi
+  sed -i \
+    -e "s|__KERNEL_VER__|\${k_ver}|g" \
+    -e "s|__RELEASE_VER__|\${r_ver}|g" \
+    -e "s|__KSU_VER__|\${ksu_ver}|g" \
+    -e "s|__SUSFS_VER__|\${susfs_ver}|g" \
+    -e "s|__SELINUX_STAT__|\${selinux_stat}|g" \
+    "\$ub"
+}
+
 PACK_KERNEL_ZIP() {
 echo "----------------------------------------------"
 echo " Packing ZIP "
@@ -656,7 +635,7 @@ CR_BASE_DTB=$CR_OUTZIP/floyd/G960F-dtb
 # Check packages
 if ! dpkg-query -W -f='${Status}' bsdiff  | grep "ok installed"; then 
 	echo "bsdiff is missing and is required for ZIP Packaging."
-	read -p "Do you want to install bsdiff? This requires sudo privileges. (y/n) > " INSTALL_BSDIFF
+	if [ -n "${GITHUB_ACTIONS:-}" ]; then INSTALL_BSDIFF="y"; else read -p "Do you want to install bsdiff? This requires sudo privileges. (y/n) > " INSTALL_BSDIFF; fi
 	if [ "$INSTALL_BSDIFF" = "y" ]; then
 		echo "installing bsdiff."
 		sudo apt update
@@ -717,9 +696,10 @@ if [ ! "$CR_TARGET" = "1" ]; then # Generate patch files for non starlte kernels
 		fi
 	fi
 fi
-if [ "$CR_TARGET" = "6" ]; then # Final kernel build
+if [ "$CR_TARGET" = "3" ]; then # Final kernel build (N960F)
 	echo " Generating ZIP Package for $CR_NAME-$CR_VERSION-$CR_DATE"
 	sed -i "s/fkv/$zver/g" $CR_OUTZIP/META-INF/com/google/android/update-binary
+          INJECT_ZIP_METADATA
 	cd $CR_OUTZIP && zip -r $CR_PRODUCT/$zver.zip * && cd $CR_DIR
 	du -k "$CR_PRODUCT/$zver.zip" | cut -f1 >sizdz
 	sizdz=$(head -n 1 sizdz)
@@ -756,7 +736,7 @@ echo "8) Build GitHub Release ZIPs (4 ZIPs)"
 echo ""
 echo "9) Abort"
 echo "----------------------------------------------"
-read -p "Please select your build target (1-9) > " CR_TARGET
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_TARGET="${CR_TARGET:-2}"; else read -p "Please select your build target (1-9) > " CR_TARGET; fi
 echo "----------------------------------------------"
 
 if [ "$CR_TARGET" = "9" ]; then
@@ -776,7 +756,7 @@ echo "6) Neutron Clang 19 (^)"
 echo "7) Neutron Clang 20 (BETA)"
 echo "8) Other (Apollo/toolchain/clang-custom)"
 echo " "
-read -p "Please select your compiler (1-8) > " CR_COMPILER
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_COMPILER="${CR_COMPILER:-4}"; else read -p "Please select your compiler (1-8) > " CR_COMPILER; fi
 echo " "
 BUILD_GITHUB_RELEASE
 exit
@@ -792,15 +772,15 @@ echo "6) Neutron Clang 19 (^)"
 echo "7) Neutron Clang 20 (BETA)"
 echo "8) Other (Apollo/toolchain/clang-custom)"
 echo " "
-read -p "Please select your compiler (1-8) > " CR_COMPILER
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_COMPILER="${CR_COMPILER:-4}"; else read -p "Please select your compiler (1-8) > " CR_COMPILER; fi
 echo " "
 echo "1) SELinux Permissive "  "2) SELinux Enforcing"
 echo " "
-read -p "Please select your SElinux mode (1-2) > " CR_SELINUX
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_SELINUX="${CR_SELINUX:-2}"; else read -p "Please select your SElinux mode (1-2) > " CR_SELINUX; fi
 echo " "
-read -p "Enable KernelSU? (y/n) > " CR_KSU
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_KSU="${CR_KSU:-y}"; else read -p "Enable KernelSU? (y/n) > " CR_KSU; fi
 echo " "
-read -p "Clean Builds? (y/n) > " CR_CLEAN
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_CLEAN="${CR_CLEAN:-n}"; else read -p "Clean Builds? (y/n) > " CR_CLEAN; fi
 echo " "
 
 # Validate options
@@ -827,7 +807,7 @@ fi
 # Call functions
 if [ "$CR_TARGET" = "7" ]; then
 echo " "
-read -p "Build Flashable ZIP ? (y/n) > " CR_MKZIP
+if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_MKZIP="${CR_MKZIP:-y}"; else read -p "Build Flashable ZIP ? (y/n) > " CR_MKZIP; fi
 echo " "
 BUILD_ALL
 else

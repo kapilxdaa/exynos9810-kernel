@@ -37,43 +37,53 @@ if echo $device | grep '[GN]96[05][FN]'; then
     ui_print "fkv Installer"
     ui_print " "
 
-    ui_print "Detecting device..."
-    if echo $device | grep 'G960[F]'; then
-        ui_print "- S9 G960F detected"
-        mv G960F-kernel kernel
-        mv G960F-dtb extra
-        sleep 1
-    elif echo $device | grep 'G965[F]'; then
-        ui_print "- S9+ G965F detected"
-        ./tools/bsdiff G960F-kernel kernel G965F-kernel
-        ./tools/bsdiff G960F-dtb extra G965F-dtb
-        sleep 1
-    elif echo $device | grep 'N960[F]'; then
-        ui_print "- Note9 N960F detected"
-        ./tools/bsdiff G960F-kernel kernel N960F-kernel
-        ./tools/bsdiff G960F-dtb extra N960F-dtb
-        sleep 1
-    elif echo $device | grep 'G960[N]'; then
-        ui_print "- S9 G960N detected"
-        ./tools/bsdiff G960F-kernel kernel G960N-kernel
-        ./tools/bsdiff G960F-dtb extra G960N-dtb
-        sleep 1
-    elif echo $device | grep 'G965[N]'; then
-        ui_print "- S9+ G965N detected"
-        ./tools/bsdiff G960F-kernel kernel G965N-kernel
-        ./tools/bsdiff G960F-dtb extra G965N-dtb
-        sleep 1
-    elif echo $device | grep 'N960[N]'; then
-        ui_print "- Note9 N960N detected"
-        ./tools/bsdiff G960F-kernel kernel N960N-kernel
-        ./tools/bsdiff G960F-dtb extra N960N-dtb
-        sleep 1
-    else
-        ui_print "! Device is not supported"
-        ui_print "Aborting..."
-        sleep 1
-        exit
-    fi
+    ui_print "==================================================="
+ui_print " Supported Only International Models"
+ui_print " SM-G960F / SM-G965F / SM-N960F"
+ui_print "==================================================="
+ui_print " "
+
+BOOTLOADER="$(getprop ro.bootloader 2>/dev/null)"
+[ -z "$BOOTLOADER" ] && BOOTLOADER="$(getprop ro.boot.bootloader 2>/dev/null)"
+
+DEVICE_MODEL="$(getprop ro.product.vendor.model 2>/dev/null)"
+[ -z "$DEVICE_MODEL" ] && DEVICE_MODEL="$(getprop ro.product.model 2>/dev/null)"
+
+case "\$device" in
+  *G960F*)
+    DEVICE_NAME="Galaxy S9"
+    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-G960F"
+    mv G960F-kernel kernel
+    mv G960F-dtb extra
+    ;;
+  *G965F*)
+    DEVICE_NAME="Galaxy S9+"
+    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-G965F"
+    ./tools/bspatch G960F-kernel kernel G965F-kernel
+    ./tools/bspatch G960F-dtb extra G965F-dtb
+    ;;
+  *N960F*)
+    DEVICE_NAME="Galaxy Note9"
+    [ -z "\$DEVICE_MODEL" ] && DEVICE_MODEL="SM-N960F"
+    ./tools/bspatch G960F-kernel kernel N960F-kernel
+    ./tools/bspatch G960F-dtb extra N960F-dtb
+    ;;
+  *)
+    ui_print "!! Device is not supported, aborting..."
+    exit 1
+    ;;
+esac
+
+ui_print "- Device     : \$DEVICE_NAME"
+ui_print "- Model      : \$DEVICE_MODEL"
+[ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
+ui_print " "
+ui_print "Kernel Version  : __KERNEL_VER__"
+ui_print "Release Version : __RELEASE_VER__"
+ui_print "KSU Version     : __KSU_VER__"
+ui_print "SUSFS Version   : __SUSFS_VER__"
+ui_print "SELinux Status  : __SELINUX_STAT__"
+ui_print " "
 
     ui_print "- Installing DS-ACK-V1 Kernel"
     cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
