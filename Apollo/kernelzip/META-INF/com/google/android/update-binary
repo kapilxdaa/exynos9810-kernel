@@ -3,16 +3,17 @@
 # Licensed under CC BY-NC-SA 4.0
 # https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
-if [ "${2:-}" = "0" ]; then
-    OUTFD="/dev/null"
-else
-    OUTFD="/proc/self/fd/${2:-1}"
-fi
+OUTFD="/dev/null"
+[ "${2:-}" = "0" ] || OUTFD="/proc/self/fd/${2:-1}"
 ZIP="${3:-}"
 [ -n "$ZIP" ] || { echo "Missing installer ZIP path"; exit 1; }
 
 ui_print() {
     printf 'ui_print %s\nui_print\n' "$1" > "$OUTFD"
+}
+abort() {
+    ui_print "!! $1"
+    exit 1
 }
 
 CMDLINE="$(cat /proc/cmdline 2>/dev/null)"
@@ -21,59 +22,68 @@ BOOTLOADER="$(getprop ro.bootloader 2>/dev/null)"
 DEVICE_MODEL="$(getprop ro.product.vendor.model 2>/dev/null)"
 [ -n "$DEVICE_MODEL" ] || DEVICE_MODEL="$(getprop ro.product.model 2>/dev/null)"
 PRODUCT_DEVICE="$(getprop ro.product.device 2>/dev/null)"
-device="$CMDLINE $BOOTLOADER $DEVICE_MODEL $PRODUCT_DEVICE"
+DEVICE_INFO="$CMDLINE $BOOTLOADER $DEVICE_MODEL $PRODUCT_DEVICE"
+
+case "$DEVICE_INFO" in
+    *G960F*|*starlte*) DEVICE_SUFFIX="G960F"; DEVICE_NAME="Galaxy S9" ;;
+    *G965F*|*star2lte*) DEVICE_SUFFIX="G965F"; DEVICE_NAME="Galaxy S9+" ;;
+    *N960F*|*crownlte*) DEVICE_SUFFIX="N960F"; DEVICE_NAME="Galaxy Note9" ;;
+    *) abort "Unsupported device. Only G960F / G965F / N960F international models are supported." ;;
+esac
+
+ui_print " "
+ui_print "DS-ACK Exynos9810 Kernel Installer"
+ui_print "Supported: SM-G960F / SM-G965F / SM-N960F"
+ui_print "- Device: $DEVICE_NAME"
+ui_print "- Model: ${DEVICE_MODEL:-SM-$DEVICE_SUFFIX}"
+[ -n "$BOOTLOADER" ] && ui_print "- Bootloader: $BOOTLOADER"
+
+rm -rf /tmp/floyd /tmp/floydKernel
+cd /tmp || abort "Cannot access temporary directory."
+unzip -o "$ZIP" >/dev/null || abort "Cannot extract installer ZIP."
+[ -d /tmp/floyd ] || abort "Installer payload directory missing."
+cd /tmp/floyd || abort "Cannot enter installer payload."
+[ -x tools/busybox ] || abort "Installer BusyBox missing."
+[ -x tools/magiskboot ] || abort "Installer magiskboot missing."
+[ -x tools/bspatch ] || abort "Installer bspatch missing."
+chmod 755 tools/*
+
+bb=/tmp/floyd/tools/busybox
+boot="$("$bb" find /dev/block/platform -iname boot 2>/dev/null | "$bb" head -n 1)"
+[ -n "$boot" ] || abort "Could not locate boot partition."
 
 case "$DEVICE_SUFFIX" in
-  G960F)
-    DEVICE_MODEL="${DEVICE_MODEL:-SM-G960F}"
-    cp G960F-kernel kernel || exit 1
-    cp G960F-dtb extra || exit 1
-    ;;
-  G965F|N960F)
-    [ -s "G960F-kernel" ] && [ -s "G960F-dtb" ] || { ui_print "!! Base G960F payload missing"; exit 1; }
-    ./tools/bspatch G960F-kernel kernel "$DEVICE_SUFFIX-kernel" || { ui_print "!! Kernel patch failed"; exit 1; }
-    ./tools/bspatch G960F-dtb extra "$DEVICE_SUFFIX-dtb" || { ui_print "!! DTB patch failed"; exit 1; }
-    DEVICE_MODEL="${DEVICE_MODEL:-SM-$DEVICE_SUFFIX}"
-    ;;
+    G960F)
+        cp G960F-kernel kernel || abort "G960F kernel payload missing."
+        cp G960F-dtb extra || abort "G960F DTB payload missing."
+        ;;
+    G965F|N960F)
+        [ -s G960F-kernel ] && [ -s G960F-dtb ] || abort "Base G960F payload missing."
+        "$bb" bspatch G960F-kernel kernel "$DEVICE_SUFFIX-kernel" || abort "$DEVICE_SUFFIX kernel patch failed."
+        "$bb" bspatch G960F-dtb extra "$DEVICE_SUFFIX-dtb" || abort "$DEVICE_SUFFIX DTB patch failed."
+        ;;
 esac
-[ -s kernel ] && [ -s extra ] || { ui_print "!! Kernel/DTB payload missing"; exit 1; }
+[ -s kernel ] && [ -s extra ] || abort "Selected kernel or DTB payload is empty."
 
-ui_print "- Device     : $DEVICE_NAME"
-ui_print "- Model      : $DEVICE_MODEL"
-[ -n "$BOOTLOADER" ] && ui_print "- Bootloader : $BOOTLOADER"
-ui_print " "
-ui_print "Kernel Version  : __KERNEL_VER__"
-ui_print "Release Version : __RELEASE_VER__"
-ui_print "KSU Version     : __KSU_VER__"
-ui_print "SUSFS Version   : __SUSFS_VER__"
-ui_print "SELinux Status  : __SELINUX_STAT__"
-ui_print " "
+ui_print "- Kernel Version: __KERNEL_VER__"
+ui_print "- Release Version: __RELEASE_VER__"
+ui_print "- KSU Version: __KSU_VER__"
+ui_print "- SUSFS Version: __SUSFS_VER__"
+ui_print "- SELinux Status: __SELINUX_STAT__"
+ui_print "- Installing kernel..."
 
-    ui_print "- Installing DS-ACK-V1 Kernel"
-    cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
-    cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
-    dd if="$boot" of=/tmp/floydKernel/old-boot.img bs=4096 || exit 1
-    ./imgtool unpack old-boot.img || { ui_print "!! Boot image unpack failed"; exit 1; }
-    cp /tmp/floyd/kernel kernel || exit 1
-    cp /tmp/floyd/extra extra || exit 1
-    ./imgtool repack -n old-boot.img || { ui_print "!! Boot image repack failed"; exit 1; }
-    [ -s new-boot.img ] || { ui_print "!! Repacked boot image missing"; exit 1; }
-    cp new-boot.img /tmp/floyd/boot.img || exit 1
-    dd if=/tmp/floyd/boot.img of="$boot" bs=4096 || { ui_print "!! Boot partition write failed"; exit 1; }
-    sleep 1
-
-    ui_print "- Cleaning leftovers.."
-    sleep 1
-    rm -rf /tmp/floyd
-    ui_print " "
-    ui_print "fkv Installed"
-    ui_print "Reboot and enjoy!"
-    ui_print " "
-    sync
-else
-    ui_print " "
-    ui_print "!! Device is not supported, aborting..."
-    ui_print " "
-    exit 1
-fi
-
+mkdir -p /tmp/floydKernel || abort "Could not create boot workspace."
+cd /tmp/floydKernel || abort "Could not enter boot workspace."
+cp /tmp/floyd/tools/magiskboot ./imgtool || abort "Could not stage magiskboot."
+chmod 755 ./imgtool
+"$bb" dd if="$boot" of=old-boot.img bs=4096 || abort "Could not read current boot image."
+./imgtool unpack old-boot.img || abort "Boot image unpack failed."
+cp /tmp/floyd/kernel kernel || abort "Could not stage kernel."
+cp /tmp/floyd/extra extra || abort "Could not stage DTB."
+./imgtool repack -n old-boot.img || abort "Boot image repack failed."
+[ -s new-boot.img ] || abort "Repacked boot image missing."
+"$bb" dd if=new-boot.img of="$boot" bs=4096 || abort "Could not write boot partition."
+sync
+ui_print "Kernel installed successfully. Reboot and enjoy!"
+rm -rf /tmp/floyd /tmp/floydKernel
+exit 0
