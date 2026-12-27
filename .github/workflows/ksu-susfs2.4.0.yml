@@ -1,0 +1,82 @@
+name: Build Exynos9810 Kernel (Clang 20 + SUSFS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '1=starlte(G960F), 2=star2lte(G965F), 3=crownlte(N960F), 7=F-series ZIP all'
+        required: true
+        default: '2'
+      ksu:
+        description: 'KernelSU-Next (y/n)'
+        required: true
+        default: 'y'
+      selinux:
+        description: 'SELinux (2=Enforcing, 1=Permissive)'
+        required: true
+        default: '2'
+      mkzip:
+        description: 'Build Flashable ZIP (y/n)'
+        required: true
+        default: 'y'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository & submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex git libssl-dev \
+            libelf-dev python3 zip zstd wget bsdiff lld llvm
+
+      - name: Print KSU & SUSFS versions
+        run: |
+          grep -E "SUSFS_VERSION" include/linux/susfs.h || true
+          git -C KernelSU-Next describe --tags --always 2>/dev/null || true
+
+      - name: Download AOSP Clang 20 (r547379)
+        run: |
+          mkdir -p ../compiler/clang-20.0.0-r547379
+          wget -qO /tmp/clang20.tar.gz \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz"
+          tar -xzf /tmp/clang20.tar.gz -C ../compiler/clang-20.0.0-r547379
+
+      - name: Run Apollo build
+        env:
+          CI_NON_INTERACTIVE: "1"
+          CR_TARGET: "${{ inputs.target }}"
+          CR_COMPILER: "4"
+          CR_SELINUX: "${{ inputs.selinux }}"
+          CR_KSU: "${{ inputs.ksu }}"
+          CR_CLEAN: "n"
+          CR_MKZIP: "${{ inputs.mkzip }}"
+          KSU_MANUAL_HOOK: "y"
+          CONFIG_KSU_MANUAL_HOOK: "y"
+        run: |
+          set -o pipefail
+          ./apollo.sh 2>&1 | tee build.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apollo-build-log
+          path: build.log
+
+      - name: Upload outputs
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exynos9810-fseries-artifacts
+          path: |
+            Apollo/Out/*.img
+            Apollo/Out/*.zip
+            Apollo/Product/*.zip
