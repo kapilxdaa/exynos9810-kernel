@@ -79,49 +79,6 @@ if echo $device | grep '[GN]96[05][FN]'; then
     cd /tmp/floyd && rm -rf /tmp/floydKernel && mkdir -p /tmp/floydKernel && cd /tmp/floydKernel
     cp /tmp/floyd/tools/magiskboot imgtool && chmod 777 imgtool
     dd if=$boot of=/tmp/floydKernel/old-boot.img bs=4096
-
-    # Apply the selected SELinux mode in the boot image kernel command line.
-    # Exynos9810/S9-family boot images use Android header v0-v2, whose
-    # primary cmdline field starts at byte 64 and is 512 bytes long.
-    selinux_mode="2"
-    [ -f /tmp/floyd/selinux-mode ] && selinux_mode=$(cat /tmp/floyd/selinux-mode)
-    case "$selinux_mode" in
-        1)
-            enforcing_arg="enforcing=0"
-            androidboot_selinux="permissive"
-            ui_print "- SELinux mode: Permissive"
-            ;;
-        2)
-            enforcing_arg="enforcing=1"
-            androidboot_selinux="enforcing"
-            ui_print "- SELinux mode: Enforcing"
-            ;;
-        *)
-            ui_print "! Invalid SELinux mode in ZIP; aborting."
-            exit 1
-            ;;
-    esac
-
-    boot_header_version=$($bb od -An -N4 -j40 -tu4 /tmp/floydKernel/old-boot.img | tr -d ' ')
-    case "$boot_header_version" in
-        0|1|2) ;;
-        *)
-            ui_print "! Unsupported boot header version: $boot_header_version"
-            ui_print "! Refusing to flash without applying the selected SELinux mode."
-            exit 1
-            ;;
-    esac
-
-    boot_cmdline=$($bb dd if=/tmp/floydKernel/old-boot.img bs=1 skip=64 count=512 2>/dev/null | tr '\000' '\n' | head -n 1)
-    boot_cmdline=$(echo "$boot_cmdline" | sed -E 's/(^|[[:space:]])enforcing=[01]//g; s/(^|[[:space:]])androidboot.selinux=(permissive|enforcing)//g' | tr -s ' ')
-    boot_cmdline="$boot_cmdline $enforcing_arg androidboot.selinux=$androidboot_selinux"
-    if [ ${#boot_cmdline} -gt 511 ]; then
-        ui_print "! Boot command line is too long to safely add SELinux mode."
-        exit 1
-    fi
-    $bb dd if=/dev/zero of=/tmp/floydKernel/old-boot.img bs=1 seek=64 count=512 conv=notrunc 2>/dev/null
-    printf '%s' "$boot_cmdline" | $bb dd of=/tmp/floydKernel/old-boot.img bs=1 seek=64 conv=notrunc 2>/dev/null
-
     ./imgtool unpack old-boot.img
     rm -rf kernel && cp /tmp/floyd/kernel kernel
     rm -rf extra && cp /tmp/floyd/extra extra
