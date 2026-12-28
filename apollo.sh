@@ -54,8 +54,8 @@ CR_DATE=$(date +%d.%m.%Y)
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
 # KernelSU-Next with SUSFS driver support (sidex15, branch legacy-susfs-v2)
-CR_KSU_URL=https://github.com/sidex15/KernelSU-Next
-CR_KSU_PIN=d999a2aff11575c6e2f520129ecffb7c6058fb02
+CR_KSU_URL=https://github.com/KernelSU-Next/KernelSU-Next
+CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
 CR_KSU_TAG=v3.4.2
 CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
 CR_SUSFS_FIX=$CR_DIR/patches/susfs-namespace-fix.patch
