@@ -85,11 +85,15 @@ jobs:
           chmod +x ./apollo.sh
           ./apollo.sh
 
+      - name: Set artifact date
+        id: build-date
+        run: echo "date=$(date +%d.%m.%Y)" >> "$GITHUB_OUTPUT"
+
       - name: Upload kernel artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: exynos9810-build-${{ inputs.target || '2' }}
+          name: ${{ inputs.target == '4' && format('DS-ACK-V1.16-{0}-KernelSU-SUSFS-R{1}', steps.build-date.outputs.date, github.run_number) || format('DS-ACK-V1.16-G965F-{0}-KSU-SUSFS-R{1}', steps.build-date.outputs.date, github.run_number) }}
           path: |
             Apollo/Product/*.img
             Apollo/Product/*.zip
