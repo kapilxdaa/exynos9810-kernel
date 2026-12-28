@@ -53,7 +53,7 @@ CR_DATE=$(date +%d.%m.%Y)
 # General init
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
-# Official KernelSU-Next pinned to v3.4.2 (33355/6) with SUSFS v2.4.0 integration
+# KernelSU-Next pinned to Linux 4.9 compat commit b933b1f7 (v3.4.2 series) with SUSFS v2.4.0
 CR_KSU_URL=https://github.com/KernelSU-Next/KernelSU-Next
 CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
 CR_KSU_TAG=v3.4.2
