@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Apollo Build Script V3.5
-# For Exynos9810 (International Only - Enforcing + KernelSU + Auto SUSFS)
+# For Exynos9810 (International Only - selectable SELinux + KernelSU + Auto SUSFS)
 # Forked from Exynos8890 Script
 # Coded by AnanJaser1211 @ 2019-2022
 # Modified by kapilxda
@@ -378,7 +378,7 @@ PACK_BOOT_IMG()
 	local boot_cmdline
 	boot_cmdline=$(cat "$CR_AIK/split_img/boot.img-cmdline")
 	boot_cmdline=$(printf '%s' "$boot_cmdline" | sed -E 's/(^|[[:space:]])enforcing=[01]//g; s/(^|[[:space:]])androidboot.selinux=(permissive|enforcing)//g' | tr -s ' ')
-	printf '%s %s androidboot.selinux=%s\\n' "$boot_cmdline" "$selinux_arg" "$androidboot_selinux" > "$CR_AIK/split_img/boot.img-cmdline"
+	printf '%s %s androidboot.selinux=%s\n' "$boot_cmdline" "$selinux_arg" "$androidboot_selinux" > "$CR_AIK/split_img/boot.img-cmdline"
 	"$CR_AIK/repackimg.sh"
 	if [ ! -e "$CR_AIK/image-new.img" ]; then
 		echo "Boot Image Failed to pack"
