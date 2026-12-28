@@ -79,15 +79,15 @@ jobs:
           git -C KernelSU-Next checkout -qf "$KSU_PIN"
           git -C KernelSU-Next apply --check ../patches/kernelsu-next-v3.4.2-exynos9810.patch
 
-      - name: Cache Google Clang 20.0.0-r547379
+      - name: Restore Google Clang 20.0.0-r547379 cache
         id: clang-cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ../compiler/clang-20.0.0-r547379
           key: clang-20-r547379-exynos9810
-          save-always: true
 
       - name: Provision Google Clang 20.0.0-r547379
+        id: provision-clang
         if: steps.clang-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p ../compiler/clang-20.0.0-r547379
@@ -96,6 +96,13 @@ jobs:
             -o /tmp/clang20.tar.gz
           tar -xzf /tmp/clang20.tar.gz -C ../compiler/clang-20.0.0-r547379
           rm -f /tmp/clang20.tar.gz
+
+      - name: Save Google Clang 20.0.0-r547379 cache
+        if: always() && steps.clang-cache.outputs.cache-hit != 'true' && steps.provision-clang.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ../compiler/clang-20.0.0-r547379
+          key: clang-20-r547379-exynos9810
 
       - name: Run apollo.sh
         env:
