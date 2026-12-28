@@ -3,6 +3,10 @@ name: KSU-Next v3.4.2 + SUSFS v2.4.0
 on:
   workflow_dispatch:
     inputs:
+      source_branch:
+        description: "Source branch to checkout (e.g. fix/ksu-v3.4.2-susfs-2.4.0 or kapil-susfs-2.4.0)"
+        required: true
+        default: "fix/ksu-v3.4.2-susfs-2.4.0"
       target:
         description: "1=G960F, 2=G965F, 3=N960F, 4=All-in-one ZIP"
         required: true
@@ -30,9 +34,10 @@ jobs:
       contents: read
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source branch
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.source_branch || github.head_ref }}
           submodules: recursive
           fetch-depth: 1
 
