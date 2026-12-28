@@ -85,6 +85,7 @@ jobs:
         with:
           path: ../compiler/clang-20.0.0-r547379
           key: clang-20-r547379-exynos9810
+          save-always: true
 
       - name: Provision Google Clang 20.0.0-r547379
         if: steps.clang-cache.outputs.cache-hit != 'true'
