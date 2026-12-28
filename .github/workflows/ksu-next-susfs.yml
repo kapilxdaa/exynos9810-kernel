@@ -4,25 +4,48 @@ on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: "Source branch to checkout (e.g. kapil-ksu-susfs)"
+        description: "Select source branch"
+        type: choice
         required: true
         default: "kapil-ksu-susfs"
+        options:
+          - "kapil-ksu-susfs"
+          - "duhan-(4.9.337)"
+          - "ksu-susfs"
+          - "New-DS-ACK-Exynos9810"
       target:
-        description: "1=G960F, 2=G965F, 3=N960F, 4=All-in-one ZIP"
+        description: "Select device / build package"
+        type: choice
         required: true
         default: "2"
+        options:
+          - "1"
+          - "2"
+          - "3"
+          - "4"
       selinux:
-        description: "1=Permissive, 2=Enforcing"
+        description: "SELinux mode (all builds are Enforcing)"
+        type: choice
         required: true
         default: "2"
+        options:
+          - "2"
       ksu:
-        description: "Enable KernelSU-Next (y/n)"
+        description: "Enable KernelSU-Next"
+        type: choice
         required: true
         default: "y"
+        options:
+          - "y"
+          - "n"
       clean:
-        description: "Clean build (y/n)"
+        description: "Clean build before compiling"
+        type: choice
         required: true
         default: "y"
+        options:
+          - "y"
+          - "n"
 
 jobs:
   build:
