@@ -1,86 +1,35 @@
-diff --git a/kernel/Kconfig b/kernel/Kconfig
-index 6526ec99..89197050 100644
---- a/kernel/Kconfig
-+++ b/kernel/Kconfig
-@@ -111,8 +111,8 @@ config KSU_SUSFS_SUS_KSTAT
- 
- config KSU_SUSFS_TRY_UMOUNT
- 	bool "Enable to use ksu's try_umount"
--	depends on KSU_SUSFS
--	default y
-+	depends on KSU_SUSFS && BROKEN
-+	default n
- 	help
- 		- Allow using try_umount to umount other user-defined mount paths prior to ksu's default umount paths.
- 		- Effective only on zygote spawned umounted user app process.
 diff --git a/kernel/compat/kernel_compat.c b/kernel/compat/kernel_compat.c
 index 6deb054f..634421f5 100644
 --- a/kernel/compat/kernel_compat.c
 +++ b/kernel/compat/kernel_compat.c
-@@ -142,8 +142,8 @@ static void *__kvmalloc(size_t size, gfp_t flags)
- 
- 	/* do not attempt kmalloc if we need more than 16 pages at once */
- 	if (size <= (16 * PAGE_SIZE))
--		buffer = kmalloc(size, flags | GFP_NOIO | __GFP_NOWARN);
--	if (!buffer) {
-+		buffer = kmalloc(size, flags | __GFP_NOWARN);
-+	if (!buffer && (flags & __GFP_DIRECT_RECLAIM)) {
- 		if (flags & __GFP_ZERO)
+@@ -42,8 +42,8 @@ long ksu_strncpy_from_user_retry(char *dst, const char __user *src,
  			buffer = vzalloc(size);
  		else
-diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
+ diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
 index 95c95eb6..4ebd2f5b 100644
 --- a/kernel/compat/kernel_compat.h
 +++ b/kernel/compat/kernel_compat.h
 @@ -3,6 +3,7 @@
- 
- #include <linux/fs.h>
  #include <linux/version.h>
-+#include <linux/vmalloc.h>
- #include <linux/task_work.h>
- #include "ss/policydb.h"
- #include "linux/key.h"
-@@ -68,18 +69,23 @@ extern void *ksu_compat_kvrealloc(const void *p, size_t oldsize, size_t newsize,
- static inline void *ksu_kvmalloc(size_t size, gfp_t flags)
- {
- 	void *buf = kmalloc(size, flags);
--	if (!buf)
--		buf = vmalloc(size);
-+	/* vmalloc may sleep; never fall back from an atomic allocation. */
-+	if (!buf && (flags & __GFP_DIRECT_RECLAIM))
-+		buf = (flags & __GFP_ZERO) ? vzalloc(size) : vmalloc(size);
- 	
- 	return buf;
- }
+ #include <linux/vmalloc.h>
  
- static inline void ksu_kvfree(const void *buf)
- {
--	if (is_vmalloc_addr(buf))
--		vfree(buf);
--	else
-+	if (!is_vmalloc_addr(buf)) {
- 		kfree(buf);
-+		return;
-+	}
-+	if (in_atomic() || irqs_disabled())
-+		vfree_atomic(buf);
-+	else
-+		vfree(buf);
++#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 18, 0)
+ /*
+  * kvcalloc() was added in v4.18; provide a zeroing fallback for
+  * older kernels (4.9/4.14). kcalloc rejects overflowing element counts.
+@@ -54,21 +69,8 @@ static inline void ksu_kvfree(const void *buf)
  }
  #define kvmalloc ksu_kvmalloc
  #define kvfree ksu_kvfree
-diff --git a/kernel/core/init.c b/kernel/core/init.c
+-diff --git a/kernel/core/init.c b/kernel/core/init.c
 index 6b02bdab..74bb4787 100644
 --- a/kernel/core/init.c
 +++ b/kernel/core/init.c
 @@ -5,6 +5,7 @@
- #include <linux/rcupdate.h>
- #include <linux/sched.h>
  #include <linux/workqueue.h>
-+#include <linux/jiffies.h>
+ #include <linux/jiffies.h>
  
  #include "policy/allowlist.h"
- #include "policy/app_profile.h"
 @@ -12,6 +13,7 @@
  #include "klog.h" // IWYU pragma: keep
  #include "manager/manager_observer.h"
@@ -95,31 +44,14 @@ index 6b02bdab..74bb4787 100644
  
 +#ifndef CONFIG_KSU_DISABLE_MANAGER
 +static struct delayed_work ksu_manager_discovery_work;
-+static unsigned int ksu_manager_discovery_attempts;
-+
-+static void ksu_discover_manager(struct work_struct *work)
-+{
-+	if (ksu_is_manager_appid_valid())
-+		return;
-+
-+	track_throne(false);
-+	if (!ksu_is_manager_appid_valid() && ++ksu_manager_discovery_attempts < 12)
-+		schedule_delayed_work(&ksu_manager_discovery_work, msecs_to_jiffies(5000));
-+}
 +#endif
-+
- #ifdef MODULE
- bool ksu_bundled = false;
- module_param_named(bundled, ksu_bundled, bool, 0);
 @@ -167,6 +184,11 @@ int __init kernelsu_init(void)
  		ksu_file_wrapper_init();
  	}
  
 +#ifndef CONFIG_KSU_DISABLE_MANAGER
-+	INIT_DELAYED_WORK(&ksu_manager_discovery_work, ksu_discover_manager);
-+	schedule_delayed_work(&ksu_manager_discovery_work, msecs_to_jiffies(5000));
++	schedule_delayed_work(&ksu_manager_discovery_work, msecs_to_jiffies(2000));
 +#endif
-+
  #ifdef MODULE
  #ifndef CONFIG_KSU_DEBUG
  	kobject_del(&THIS_MODULE->mkobj.kobj);
@@ -130,22 +62,20 @@ index 6b02bdab..74bb4787 100644
 +#ifndef CONFIG_KSU_DISABLE_MANAGER
 +	cancel_delayed_work_sync(&ksu_manager_discovery_work);
 +#endif
- 	// Phase 1: Stop all hooks first to prevent new callbacks
  	ksu_syscall_hook_manager_exit();
  
-diff --git a/kernel/manager/apk_sign.c b/kernel/manager/apk_sign.c
+ diff --git a/kernel/manager/apk_sign.c b/kernel/manager/apk_sign.c
 index e4fa7d97..c1eff92d 100644
 --- a/kernel/manager/apk_sign.c
 +++ b/kernel/manager/apk_sign.c
 @@ -176,7 +176,7 @@ static __always_inline bool check_v2_signature(char *path,
- 	// https://en.wikipedia.org/wiki/Zip_(file_format)#End_of_central_directory_record_(EOCD)
  	// Buffered backward search (single read) instead of the upstream
  	// byte-by-byte loop: scanning /data/app at boot with thousands of
--	// 2-byte kernel_read() calls stalls the device for ages.
-+	// 2-byte ksu_kernel_read_compat() calls stalls the device for ages.
- 	{
- 		unsigned char *eocd_buffer;
- 		long search_size;
+-	if (kernel_read(fp, eocd_buffer, search_size, &pos) != search_size) {
++	if (ksu_kernel_read_compat(fp, eocd_buffer, search_size, &pos) != search_size) {
+ 		kvfree(eocd_buffer);
+ 		goto clean;
+ 	}
 diff --git a/kernel/manager/throne_tracker.c b/kernel/manager/throne_tracker.c
 index ca69bb85..64336c6e 100644
 --- a/kernel/manager/throne_tracker.c
@@ -166,8 +96,6 @@ index fb44d971..23a32046 100644
  {
      ksu_boot_completed = true;
      pr_info("on_boot_completed!\n");
--    track_throne(true);
-+    track_throne(false);
      ksu_avc_spoof_late_init();
  }
 diff --git a/kernel/runtime/ksud_integration.c b/kernel/runtime/ksud_integration.c
@@ -182,15 +110,6 @@ index b05cc998..57cb2ef5 100644
  	char path[32];
  	long ret;
  	unsigned long addr;
-@@ -568,7 +569,7 @@ static int ksu_execve_syscall_common(struct pt_regs *real_regs,
- 	filename_in.name = path;
- 
- 	filename_p = &filename_in;
--	return ksu_handle_execveat_ksud(AT_FDCWD, &filename_p, &argv, NULL,
-+	return ksu_handle_execveat_ksud(&fd, &filename_p, &argv, NULL,
- 					NULL);
- }
- 
 @@ -725,6 +726,7 @@ static int ksu_execve_ksud_common(const char __user *filename_user,
  				  struct user_arg_ptr *argv)
  {
@@ -198,54 +117,3 @@ index b05cc998..57cb2ef5 100644
 +	int fd = AT_FDCWD;
  	char path[32];
  	long len;
- 
-@@ -746,7 +748,7 @@ static int ksu_execve_ksud_common(const char __user *filename_user,
- 	filename_in.name = path;
- 	filename_p = &filename_in;
- 
--	return ksu_handle_execveat_ksud(AT_FDCWD, &filename_p, argv, NULL,
-+	return ksu_handle_execveat_ksud(&fd, &filename_p, argv, NULL,
- 					NULL);
- }
- 
-diff --git a/kernel/supercall/supercall.c b/kernel/supercall/supercall.c
-index 569a5d25..5a955a62 100644
---- a/kernel/supercall/supercall.c
-+++ b/kernel/supercall/supercall.c
-@@ -132,6 +132,10 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
-             susfs_add_sus_path_loop(arg);
-             return 0;
-         }
-+        if (cmd == CMD_SUSFS_SET_SUS_PATH_UID_FILTER) {
-+            susfs_set_sus_path_uid_filter(arg);
-+            return 0;
-+        }
- #endif //#ifdef CONFIG_KSU_SUSFS_SUS_PATH
- #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-         if (cmd == CMD_SUSFS_HIDE_SUS_MNTS_FOR_NON_SU_PROCS) {
-@@ -153,12 +157,6 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
-             return 0;
-         }
- #endif //#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
--#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
--        if (cmd == CMD_SUSFS_ADD_TRY_UMOUNT) {
--            susfs_add_try_umount(arg);
--            return 0;
--        }
--#endif //#ifdef CONFIG_KSU_SUSFS_TRY_UMOUNT
- #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
-         if (cmd == CMD_SUSFS_SET_UNAME) {
-             susfs_set_uname(arg);
-@@ -195,6 +193,12 @@ int ksu_handle_sys_reboot(int magic1, int magic2, unsigned int cmd,
- 			return 0;
-         }
- #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MEMFD
-+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
-+        if (cmd == CMD_SUSFS_SET_PRIORITY_UID_FILTER) {
-+            susfs_set_priority_uid_filter(arg);
-+            return 0;
-+        }
-+#endif
-         if (cmd == CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING) {
-             susfs_set_avc_log_spoofing(arg);
-             return 0;
