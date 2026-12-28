@@ -1,0 +1,152 @@
+name: DS-ACK AnyKernel3 Build
+
+run-name: DS-ACK AnyKernel3 - ${{ inputs.target }} - ${{ inputs.selinux }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Select device / build package"
+        type: choice
+        required: true
+        default: "Galaxy S9+"
+        options:
+          - "Galaxy S9"
+          - "Galaxy S9+"
+          - "Galaxy Note 9"
+          - "All Devices"
+      selinux:
+        description: "SELinux mode"
+        type: choice
+        required: true
+        default: "Enforcing"
+        options:
+          - "Enforcing"
+          - "Permissive"
+      clean:
+        description: "Clean build before compiling"
+        type: choice
+        required: true
+        default: "No"
+        options:
+          - "Yes"
+          - "No"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ inputs.target }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout ksu-any source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Confirm selected branch
+        run: |
+          echo "Workflow ref: $GITHUB_REF"
+          echo "Checked out: $(git branch --show-current || git rev-parse --abbrev-ref HEAD)"
+          test "${GITHUB_REF#refs/heads/}" = "ksu-any" || {
+            echo "::error::Run this workflow from the ksu-any branch."
+            exit 1
+          }
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential bsdiff ccache cpio curl device-tree-compiler \
+            flex git libelf-dev libncurses-dev libssl-dev lz4 make perl \
+            python3 rsync unzip wget zip zstd
+
+      - name: Validate Apollo script and KernelSU patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n apollo.sh
+          bash -n Apollo/AnyKernel3/anykernel.sh
+
+          KSU_PIN="b933b1f728116a456fbebf27b6a8772a640cdf23"
+          if [ ! -d KernelSU-Next/.git ] && [ ! -f KernelSU-Next/.git ]; then
+            echo "::error::KernelSU-Next submodule was not checked out."
+            exit 1
+          fi
+
+          ACTUAL_PIN=$(git -C KernelSU-Next rev-parse HEAD)
+          echo "KernelSU-Next: $ACTUAL_PIN"
+          test "$ACTUAL_PIN" = "$KSU_PIN" || {
+            echo "::error::KernelSU-Next submodule does not match the pin required by apollo.sh."
+            exit 1
+          }
+
+          git -C KernelSU-Next apply --check patches/kernelsu-next-v3.4.2-exynos9810.patch
+          git -C KernelSU-Next apply patches/kernelsu-next-v3.4.2-exynos9810.patch
+
+          if [ -f include/linux/susfs.h ]; then
+            git -C KernelSU-Next apply --check patches/kernelsu-next-v3.4.2-susfs-2.4.0.patch
+            echo "SUSFS source detected; SUSFS patch applies cleanly."
+          else
+            echo "SUSFS header not present; this source tree will build without SUSFS."
+          fi
+
+      - name: Restore Google Clang 20 cache
+        id: clang-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ../compiler/clang-20.0.0-r547379
+          key: exynos9810-clang-r547379-ubuntu22-v1
+
+      - name: Download Google Clang 20.0.0-r547379
+        id: clang-download
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ../compiler/clang-20.0.0-r547379
+          curl -fL --retry 3 \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz" \
+            -o /tmp/clang-r547379.tar.gz
+          tar -xzf /tmp/clang-r547379.tar.gz -C ../compiler/clang-20.0.0-r547379
+          rm -f /tmp/clang-r547379.tar.gz
+          test -x ../compiler/clang-20.0.0-r547379/bin/clang
+          test -d ../compiler/clang-20.0.0-r547379/lib
+
+      - name: Save Google Clang 20 cache
+        if: steps.clang-cache.outputs.cache-hit != 'true' && steps.clang-download.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ../compiler/clang-20.0.0-r547379
+          key: exynos9810-clang-r547379-ubuntu22-v1
+
+      - name: Build kernel and AnyKernel3 ZIP
+        shell: bash
+        env:
+          CR_TARGET: ${{ inputs.target == 'Galaxy S9' && '1' || inputs.target == 'Galaxy S9+' && '2' || inputs.target == 'Galaxy Note 9' && '3' || '4' }}
+          CR_SELINUX: ${{ inputs.selinux == 'Permissive' && '1' || '2' }}
+          CR_CLEAN: ${{ inputs.clean }}
+        run: |
+          set -euo pipefail
+          chmod +x ./apollo.sh
+          echo "Target: $CR_TARGET"
+          echo "SELinux: $([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
+          echo "Clean: $CR_CLEAN"
+          ./apollo.sh
+
+      - name: Upload kernel images and flashable ZIPs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DS-ACK-AnyKernel3-${{ inputs.target == 'All Devices' && 'All-Devices' || inputs.target == 'Galaxy S9' && 'G960F' || inputs.target == 'Galaxy S9+' && 'G965F' || 'N960F' }}-${{ inputs.selinux }}-R${{ github.run_number }}
+          path: |
+            Apollo/Product/*.img
+            Apollo/Product/*.zip
+            Apollo/Out/*.img
+          if-no-files-found: warn
+          compression-level: 0
