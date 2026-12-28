@@ -5,7 +5,8 @@ index 6deb054f..634421f5 100644
 @@ -42,8 +42,8 @@ long ksu_strncpy_from_user_retry(char *dst, const char __user *src,
  			buffer = vzalloc(size);
  		else
- diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
+ 			buffer = kmalloc(size, GFP_KERNEL);
+diff --git a/kernel/compat/kernel_compat.h b/kernel/compat/kernel_compat.h
 index 95c95eb6..4ebd2f5b 100644
 --- a/kernel/compat/kernel_compat.h
 +++ b/kernel/compat/kernel_compat.h
@@ -21,7 +22,7 @@ index 95c95eb6..4ebd2f5b 100644
  }
  #define kvmalloc ksu_kvmalloc
  #define kvfree ksu_kvfree
--diff --git a/kernel/core/init.c b/kernel/core/init.c
+diff --git a/kernel/core/init.c b/kernel/core/init.c
 index 6b02bdab..74bb4787 100644
 --- a/kernel/core/init.c
 +++ b/kernel/core/init.c
@@ -64,7 +65,7 @@ index 6b02bdab..74bb4787 100644
 +#endif
  	ksu_syscall_hook_manager_exit();
  
- diff --git a/kernel/manager/apk_sign.c b/kernel/manager/apk_sign.c
+diff --git a/kernel/manager/apk_sign.c b/kernel/manager/apk_sign.c
 index e4fa7d97..c1eff92d 100644
 --- a/kernel/manager/apk_sign.c
 +++ b/kernel/manager/apk_sign.c
