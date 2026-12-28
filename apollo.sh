@@ -76,98 +76,44 @@ CR_CONFIG_9810=exynos9810_defconfig
 CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
-CR_SELINUX="2"
-CR_KSU="n"
-CR_CLEAN="n"
+CR_SELINUX="${CR_SELINUX:-}"
+CR_KSU="${CR_KSU:-}"
+CR_CLEAN="${CR_CLEAN:-}"
 # Default Compilation
 DEFAULT_TARGET=2   # star2lte (G965F)
-DEFAULT_COMPILER=4 # clang20
 DEFAULT_SELINUX=2  # enforce
 DEFAULT_KSU=y      # enabled
 DEFAULT_CLEAN=n    # dirty
 #####################################################
 
-# Compiler Selection
+# Compiler: Google Clang 20.0.0-r547379 only
 BUILD_COMPILER()
 {
-
-# Auto download and setup compilers
-# For manually adding compiler, add it under
-# Apollo/toolchain/clang-custom and select option 7
-
-# Clang Versions and features
-
-if [ $CR_COMPILER = "1" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r416183/clang-r416183.tar.gz
-CR_CLANG=$CR_TC/clang-12.0.4-r416183
-fi
-if [ $CR_COMPILER = "2" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r450784/clang-r450784b.tar.gz
-CR_CLANG=$CR_TC/clang-14.0.4-r450784
-fi
-if [ $CR_COMPILER = "3" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/llvm-r522817/clang-r522817.tar.gz
-CR_CLANG=$CR_TC/clang-18.0.1-r522817
-fi
-if [ $CR_COMPILER = "4" ]; then
-CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz
 CR_CLANG=$CR_TC/clang-20.0.0-r547379
-fi
-if [ $CR_COMPILER = "5" ]; then
-CR_CLANG_URL=https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/05012024/neutron-clang-05012024.tar.zst
-CR_CLANG=$CR_TC/neutron-clang-18.0.0
-fi
-if [ $CR_COMPILER = "6" ]; then
-CR_CLANG_URL=https://github.com/Neutron-Toolchains/clang-build-catalogue/releases/download/10032024/neutron-clang-10032024.tar.zst
-CR_CLANG=$CR_TC/neutron-clang-19.0.0
-fi
-if [ $CR_COMPILER = "7" ]; then
-CR_CLANG=$CR_TC/neutron-clang-20.0.0
-fi
-if [ $CR_COMPILER = "8" ]; then
-CR_CLANG=$CR_TC/clang-custom
-fi
+CR_CLANG_URL=https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz
 
-if [ "$CR_COMPILER" != "8" ]; then
-  if [ ! -x "$CR_CLANG/bin/clang" ] || [ ! -x "$CR_CLANG/bin/ld.lld" ] || [ ! -x "$CR_CLANG/bin/llvm-ar" ] || [ ! -d "$CR_CLANG/lib" ]; then
-    echo "Compiler missing or incomplete: $CR_CLANG"
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "CI must restore or provision the compiler before Apollo starts."; return 1; fi
-    read -r -p "Download Toolchain? (y/n) > " TC_DL
-    [ "$TC_DL" = "y" ] || return 1
-    mkdir -p "$CR_TC"
-    archive=$(mktemp)
-    curl -fL --retry 3 "$CR_CLANG_URL" -o "$archive" || { rm -f "$archive"; return 1; }
-    rm -rf "$CR_CLANG"; mkdir -p "$CR_CLANG"
-    case "$CR_CLANG_URL" in
-      *.tar.gz) tar -xzf "$archive" -C "$CR_CLANG" ;;
-      *.tar.zst) tar --use-compress-program=unzstd -xf "$archive" -C "$CR_CLANG" ;;
-      *) rm -f "$archive"; echo "Unsupported compiler archive"; return 1 ;;
-    esac
-    status=$?; rm -f "$archive"; [ "$status" -eq 0 ] || return 1
-    if [ "$CR_COMPILER" = "5" ] || [ "$CR_COMPILER" = "6" ]; then
-      cd "$CR_CLANG" || return 1
-      bash <(curl -fsSL "https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman") --patch=glibc || return 1
-      cd "$CR_DIR" || return 1
-    fi
-  fi
-else
-  [ -x "$CR_CLANG/bin/clang" ] && [ -x "$CR_CLANG/bin/ld.lld" ] || { echo "clang-custom missing or incomplete."; return 1; }
+if [ ! -x "$CR_CLANG/bin/clang" ] || [ ! -x "$CR_CLANG/bin/ld.lld" ] || [ ! -x "$CR_CLANG/bin/llvm-ar" ] || [ ! -d "$CR_CLANG/lib" ]; then
+  echo "Compiler missing or incomplete: $CR_CLANG"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "CI must restore or provision the compiler before Apollo starts."; return 1; fi
+  read -r -p "Download Toolchain? (y/n) > " TC_DL
+  [ "$TC_DL" = "y" ] || return 1
+  archive=$(mktemp)
+  curl -fL --retry 3 "$CR_CLANG_URL" -o "$archive" || { rm -f "$archive"; return 1; }
+  rm -rf "$CR_CLANG"; mkdir -p "$CR_CLANG"
+  tar -xzf "$archive" -C "$CR_CLANG" || { rm -f "$archive"; return 1; }
+  rm -f "$archive"
 fi
-[ -x "$CR_CLANG/bin/clang" ] && [ -x "$CR_CLANG/bin/ld.lld" ] || { echo "Compiler validation failed."; return 1; }
-if [ "$CR_COMPILER" = "4" ] && ! "$CR_CLANG/bin/clang" --version | grep -q "clang version 20"; then
-  "$CR_CLANG/bin/clang" --version
+if ! "$CR_CLANG/bin/clang" --version | grep -q "r547379"; then
   echo "Expected Google Clang 20.0.0-r547379."
   return 1
 fi
 
 # Clang Features (18 and higher)
-if [ $CR_COMPILER -ge 3 ]; then
 export CONFIG_THINLTO=y
 export CONFIG_UNIFIEDLTO=y
 export CONFIG_LLVM_MLGO_REGISTER=y
 export CONFIG_LLVM_POLLY=y
 export CONFIG_LLVM_DFA_JUMP_THREAD=y
-fi
 
 export PATH=$CR_CLANG/bin:$CR_CLANG/lib:${PATH}
 export CC=$CR_CLANG/bin/clang
@@ -220,22 +166,25 @@ BUILD_IMAGE_NAME()
     
 }
 
+# KernelSU / SUSFS version lines
+SHOW_ROOT_VERSIONS()
+{
+  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
+    local susfs_ver
+    susfs_ver=$(sed -n 's/^#define SUSFS_VERSION[[:space:]]*"\([^"]*\)".*/\1/p' include/linux/susfs.h | head -n1)
+    echo " KernelSU-Next - $CR_KSU_TAG ($KSU_VERSION_OVERRIDE)"
+    echo " SUSFS         - ${susfs_ver:-unknown}"
+  else
+    echo " KernelSU-Next - Disabled"
+    echo " SUSFS         - Disabled"
+  fi
+}
+
 # Build options
 BUILD_OPTIONS()
 {
-	# KSU Version
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
-	echo "----------------------------------------------"
+		echo "----------------------------------------------"
 	echo " Apollo Kernel Build Options "
-		SUSFS_VERSION=$(grep -oE 'SUSFS_VERSION\s+"[^"]+"' include/linux/susfs.h 2>/dev/null | head -n1 | sed -E 's/.*"(.*)"/\1/')
-		[ -z "$SUSFS_VERSION" ] && SUSFS_VERSION="unknown"
 	echo " "
 	echo " Kernel		- $CR_IMAGE_NAME"
 	echo " Device		- $CR_VARIANT"
@@ -250,15 +199,7 @@ BUILD_OPTIONS()
 	else
 		echo " SELinux	- Enforcing"
 	fi
-	if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
-		if [ -n "$KSU_VERSION" ]; then
-		echo " KernelSU	- Version: $KSU_VERSION ($KSU_GIT_TAG)"
-		else
-		echo " KernelSU	- Enabled"
-		fi
-	else
-		echo " KernelSU	- Disabled"
-	fi
+  SHOW_ROOT_VERSIONS
 	echo " "
 }
 
@@ -333,15 +274,6 @@ BUILD_GENERATE_CONFIG()
 # Kernel information Function
 BUILD_OUT()
 {
-# KSU Version
-	if [ -d "KernelSU-Next/.git" ] || [ -f "KernelSU-Next/.git" ]; then
-		KSU_GIT_COUNT=$(git -C KernelSU-Next rev-list --count HEAD 2>/dev/null)
-		KSU_GIT_TAG=$(git -C KernelSU-Next describe --tags --abbrev=0 2>/dev/null)
-		KSU_OFFSET=$(grep -oP '(?<=expr 30000 \+ \$\(KSU_GIT_VERSION\) \+ )[0-9]+' drivers/kernelsu/Kbuild 2>/dev/null || echo 119)
-		if [ -n "$KSU_GIT_COUNT" ]; then
-			KSU_VERSION=$((30000 + KSU_GIT_COUNT + ${KSU_OFFSET:-119}))
-		fi
-	fi
   echo "----------------------------------------------"
   echo " Kernel		- $CR_IMAGE_NAME"
   echo " Device		- $CR_VARIANT"
@@ -356,15 +288,7 @@ BUILD_OUT()
 	else
 		echo " SELinux	- Enforcing"
 	fi
-  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then
-    if [ -n "$KSU_VERSION" ]; then
-      echo " KernelSU	- Version: $KSU_VERSION ($KSU_GIT_TAG)"
-    else
-      echo " KernelSU	- Enabled"
-    fi
-  else
-    echo " KernelSU	- Disabled"
-  fi
+  SHOW_ROOT_VERSIONS
   echo "----------------------------------------------"
   echo "$CR_VARIANT kernel build finished."
   echo "Compiled DTB Size = $sizdT Kb"
@@ -429,8 +353,6 @@ PACK_BOOT_IMG()
 	rm -rf sizkT
 	echo " "
 	$CR_AIK/cleanup.sh
-	# Respect CLEAN build rules
-	BUILD_CLEAN
 }
 
 # Single Target Build Function
@@ -468,83 +390,6 @@ BUILD_ALL(){
   unzip -tq "$CR_PRODUCT/$zver.zip" || exit 1
 }
 
-# Preconfigured Debug build
-BUILD_DEBUG(){
-echo "----------------------------------------------"
-echo " DEBUG : Debug build initiated "
-CR_TARGET=5
-CR_COMPILER=4
-CR_SELINUX=0
-CR_KSU="y"
-CR_CLEAN="n"
-echo " DEBUG : Set Build options "
-echo " DEBUG : Variant  : $CR_VARIANT_N960F"
-echo " DEBUG : Compiler : Clang 20"
-echo " DEBUG : Selinux  : $CR_SELINUX (Debug)"
-echo " DEBUG : Clean    : $CR_CLEAN"
-echo "----------------------------------------------"
-BUILD
-echo "----------------------------------------------"
-echo " DEBUG : build completed "
-echo "----------------------------------------------"
-exit 0;
-}
-
-# Automated GitHub Release Function
-BUILD_GITHUB_RELEASE(){
-echo "----------------------------------------------"
-echo " Initiating Automated GitHub Release Build "
-echo " This will compile 4 ZIPs (Enforcing/Permissive + KSU/No-KSU)"
-echo " Note: Performing 1 initial clean, then using dirty builds to save time."
-echo "----------------------------------------------"
-
-CR_MKZIP="y"
-CR_CLEAN="n"
-
-echo "=== [0/4] Initial Workspace Cleanup ==="
-rm -r -f $CR_DTB
-rm -r -f $CR_KERNEL
-rm -rf $CR_DTS/.*.tmp
-rm -rf $CR_DTS/.*.cmd
-rm -rf $CR_DTS/*.dtb
-rm -rf $CR_DIR/.config
-rm -rf $CR_DIR/.version
-rm -rf out/
-rm -rf $CR_OUTZIP
-echo " Cleanup done. Starting fast incremental builds..."
-echo "----------------------------------------------"
-
-# 1. Enforcing, No KSU
-echo "=== [1/4] Building Enforcing - No KSU ==="
-CR_SELINUX=2
-CR_KSU="n"
-BUILD_ALL
-
-# 2. Enforcing, KSU
-echo "=== [2/4] Building Enforcing - KernelSU ==="
-CR_SELINUX=2
-CR_KSU="y"
-BUILD_ALL
-
-# 3. Permissive, No KSU
-echo "=== [3/4] Building Permissive - No KSU ==="
-CR_SELINUX=1
-CR_KSU="n"
-BUILD_ALL
-
-# 4. Permissive, KSU
-echo "=== [4/4] Building Permissive - KernelSU ==="
-CR_SELINUX=1
-CR_KSU="y"
-BUILD_ALL
-
-echo "----------------------------------------------"
-echo " GitHub Release Builds Completed Successfully! "
-echo " Check $CR_PRODUCT directory for your 4 new ZIP files."
-echo "----------------------------------------------"
-exit 0;
-}
-
 # Pack All Images into ZIP
 
 INJECT_ZIP_METADATA() {
@@ -553,9 +398,10 @@ INJECT_ZIP_METADATA() {
   local k_ver r_ver ksu_ver susfs_ver selinux_stat
   k_ver=$(awk -F'= *' '/^VERSION =/{v=$2} /^PATCHLEVEL =/{p=$2} /^SUBLEVEL =/{s=$2} END{print v"."p"."s}' Makefile)
   r_ver="$CR_VERSION"
-  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then ksu_ver="v3.4.2 (33355)"; else ksu_ver="disabled"; fi
+  if [[ "$CR_KSU" =~ ^[yY]$ ]]; then ksu_ver="$CR_KSU_TAG ($KSU_VERSION_OVERRIDE)"; else ksu_ver="disabled"; fi
   susfs_ver=$(sed -n 's/.*SUSFS_VERSION[[:space:]]*"\([^"]*\)".*/\1/p' include/linux/susfs.h | head -n1)
   [ -n "$susfs_ver" ] || susfs_ver="unknown"
+  [[ "$CR_KSU" =~ ^[yY]$ ]] || susfs_ver="disabled"
   if [ "$CR_SELINUX" = "1" ]; then selinux_stat="Permissive"; else selinux_stat="Enforcing"; fi
   sed -i -e "s|__KERNEL_VER__|${k_ver}|g" -e "s|__RELEASE_VER__|${r_ver}|g" -e "s|__KSU_VER__|${ksu_ver}|g" -e "s|__SUSFS_VER__|${susfs_ver}|g" -e "s|__SELINUX_STAT__|${selinux_stat}|g" "$ub"
 }
@@ -594,7 +440,11 @@ if [ "$CR_TARGET" = "1" ]; then # Always must run ONCE during BUILD_ALL otherwis
 	echo " Clean Out directory "
 	echo " "
 	rm -rf $CR_OUTZIP
+	mkdir -p "$CR_OUT"
 	cp -r "$CR_ZIP" "$CR_OUTZIP" || exit 1
+	# The bundled tools/bsdiff is actually an ARM64 bspatch; ship it under its real name
+	mv "$CR_OUTZIP/floyd/tools/bsdiff" "$CR_OUTZIP/floyd/tools/bspatch" || exit 1
+	chmod 755 "$CR_OUTZIP"/floyd/tools/*
 	echo " "
 	echo " Copying $CR_BASE_KERNEL "
 	echo " Copying $CR_BASE_DTB "
@@ -653,96 +503,29 @@ fi
 }
 
 # Main Menu
-clear
 echo "----------------------------------------------"
 echo "$CR_NAME $CR_VERSION Build Script $CR_DATE"
-if [ "$1" = "-d" ]; then
-BUILD_DEBUG
-fi
 echo ""
-echo ""
-echo "1) starlte"
-echo "2) star2lte"
-echo "3) crownlte"
-echo "4) starltekor"
-echo "5) star2ltekor"
-echo "6) crownltekor"
-echo  ""
-echo "7) Build ZIP for all devices"
-echo ""
-echo "8) Build GitHub Release ZIPs (4 ZIPs)"
-echo ""
-echo "9) Abort"
-echo "----------------------------------------------"
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_TARGET="${CR_TARGET:-2}"; else read -p "Please select your build target (1-4) > " CR_TARGET; fi
+echo "1) G960F (Galaxy S9)"
+echo "2) G965F (Galaxy S9+) [default]"
+echo "3) N960F (Galaxy Note9)"
+echo "4) All three in one flashable ZIP"
 echo "----------------------------------------------"
 
-if [ "$CR_TARGET" = "9" ]; then
-echo "Build Aborted"
-exit
+# CI takes the values from the environment, a terminal asks for them
+if [ -z "${CI_NON_INTERACTIVE:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
+  read -r -p "Build target (1-4) > " CR_TARGET
+  read -r -p "SELinux (1 Permissive, 2 Enforcing) > " CR_SELINUX
+  read -r -p "Enable KernelSU? (y/n) > " CR_KSU
+  read -r -p "Clean build? (y/n) > " CR_CLEAN
 fi
 
-# If GitHub Release is selected, bypass the manual inputs and jump straight to compiler selection
-if [ "$CR_TARGET" = "8" ]; then
-echo " "
-echo "1) Google Clang 12 (LLVM +LTO)"
-echo "2) Google Clang 14 (LLVM +LTO)"
-echo "3) Google Clang 18 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "4) Google Clang 20 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "5) Neutron Clang 18 (^)"
-echo "6) Neutron Clang 19 (^)"
-echo "7) Neutron Clang 20 (BETA)"
-echo "8) Other (Apollo/toolchain/clang-custom)"
-echo " "
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_COMPILER="${CR_COMPILER:-4}"; else read -p "Please select your compiler (1-8) > " CR_COMPILER; fi
-echo " "
-BUILD_GITHUB_RELEASE
-exit
-fi
+[[ "${CR_TARGET:-}" =~ ^[1-4]$ ]] || CR_TARGET=$DEFAULT_TARGET
+[[ "$CR_SELINUX" =~ ^[1-2]$ ]] || CR_SELINUX=$DEFAULT_SELINUX
+[[ "$CR_KSU" =~ ^[yYnN]$ ]] || CR_KSU=$DEFAULT_KSU
+[[ "$CR_CLEAN" =~ ^[yYnN]$ ]] || CR_CLEAN=$DEFAULT_CLEAN
+CR_COMPILER=4
 
-echo " "
-echo "1) Google Clang 12 (LLVM +LTO)"
-echo "2) Google Clang 14 (LLVM +LTO)"
-echo "3) Google Clang 18 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "4) Google Clang 20 (LLVM +LTO PGO Bolt MLGO Polly)"
-echo "5) Neutron Clang 18 (^)"
-echo "6) Neutron Clang 19 (^)"
-echo "7) Neutron Clang 20 (BETA)"
-echo "8) Other (Apollo/toolchain/clang-custom)"
-echo " "
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_COMPILER="${CR_COMPILER:-4}"; else read -p "Please select your compiler (1-8) > " CR_COMPILER; fi
-echo " "
-echo "1) SELinux Permissive "  "2) SELinux Enforcing"
-echo " "
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_SELINUX="${CR_SELINUX:-2}"; else read -p "Please select your SElinux mode (1-2) > " CR_SELINUX; fi
-echo " "
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_KSU="${CR_KSU:-y}"; else read -p "Enable KernelSU? (y/n) > " CR_KSU; fi
-echo " "
-if [ "${CI_NON_INTERACTIVE:-0}" = "1" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then CR_CLEAN="${CR_CLEAN:-n}"; else read -p "Clean Builds? (y/n) > " CR_CLEAN; fi
-echo " "
-
-# Validate options
-if ! [[ "$CR_TARGET" =~ ^[1-9]$ ]]; then
-    CR_TARGET=$DEFAULT_TARGET
-    echo " No target selected, defaulting to star2ltekor"
-fi
-
-if ! [[ "$CR_COMPILER" =~ ^[1-8]$ ]]; then
-    CR_COMPILER=$DEFAULT_COMPILER
-fi
-
-if ! [[ "$CR_SELINUX" =~ ^[1-2]$ ]]; then
-    CR_SELINUX=$DEFAULT_SELINUX
-fi
-
-if ! [[ "$CR_KSU" =~ ^[yYnN]$ ]]; then
-    CR_KSU=$DEFAULT_KSU
-fi
-if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
-    CR_CLEAN=$DEFAULT_CLEAN
-fi
-
-# Call functions
 if [ "$CR_TARGET" = "4" ]; then
   CR_MKZIP=y
   BUILD_ALL
