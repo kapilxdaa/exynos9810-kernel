@@ -375,8 +375,10 @@ PACK_BOOT_IMG()
 		echo "ERROR: Boot cmdline metadata is missing; cannot apply SELinux mode."
 		exit 1
 	fi
-	sed -i -E 's/(^| )enforcing=[01]//g; s/(^| )androidboot.selinux=(permissive|enforcing)//g' "$CR_AIK/split_img/boot.img-cmdline"
-	printf ' %s androidboot.selinux=%s' "$selinux_arg" "$androidboot_selinux" >> "$CR_AIK/split_img/boot.img-cmdline"
+	local boot_cmdline
+	boot_cmdline=$(cat "$CR_AIK/split_img/boot.img-cmdline")
+	boot_cmdline=$(printf '%s' "$boot_cmdline" | sed -E 's/(^|[[:space:]])enforcing=[01]//g; s/(^|[[:space:]])androidboot.selinux=(permissive|enforcing)//g' | tr -s ' ')
+	printf '%s %s androidboot.selinux=%s\\n' "$boot_cmdline" "$selinux_arg" "$androidboot_selinux" > "$CR_AIK/split_img/boot.img-cmdline"
 	"$CR_AIK/repackimg.sh"
 	if [ ! -e "$CR_AIK/image-new.img" ]; then
 		echo "Boot Image Failed to pack"
