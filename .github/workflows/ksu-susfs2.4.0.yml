@@ -63,7 +63,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .toolchains/clang-20.0.0-r547379
-          key: google-clang-20.0.0-r547379-${{ runner.os }}-${{ runner.arch }}
+          key: google-clang-r547379-73e0cbd-${{ runner.os }}-${{ runner.arch }}
 
       - name: Download Google Clang 20 only on cache miss
         run: |
@@ -72,7 +72,7 @@ jobs:
           if [ ! -x "$TOOLCHAIN_DIR/bin/clang" ] || [ ! -x "$TOOLCHAIN_DIR/bin/ld.lld" ]; then
             rm -rf "$TOOLCHAIN_DIR"
             mkdir -p "$TOOLCHAIN_DIR"
-            curl -fL --retry 3 "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" -o "$RUNNER_TEMP/clang-r547379.tar.gz"
+            curl -fL --retry 3 "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/73e0cbdc73d200e2bd0ccb3cab71ba6db7675a91/clang-r547379.tar.gz" -o "$RUNNER_TEMP/clang-r547379.tar.gz"
             tar -xzf "$RUNNER_TEMP/clang-r547379.tar.gz" -C "$TOOLCHAIN_DIR"
           else
             echo "Using restored Google Clang 20 cache."
@@ -80,7 +80,7 @@ jobs:
           test -x "$TOOLCHAIN_DIR/bin/clang"
           test -x "$TOOLCHAIN_DIR/bin/ld.lld"
           "$TOOLCHAIN_DIR/bin/clang" --version | tee "$RUNNER_TEMP/clang-version.txt"
-          grep -q "clang version 20" "$RUNNER_TEMP/clang-version.txt"
+          grep -q "r547379" "$RUNNER_TEMP/clang-version.txt"
 
       - name: Resolve build inputs
         id: meta
@@ -96,12 +96,6 @@ jobs:
           else
             echo "selinux=2" >> "$GITHUB_OUTPUT"
           fi
-
-      # apollo.sh resets these three variables, which would ignore the values set below
-      - name: Let apollo.sh use workflow inputs
-        run: |
-          sed -i -E '1,/^# Default Compilation/ s/^CR_(SELINUX|KSU|CLEAN)="([^"]*)"$/CR_\1="${CR_\1:-\2}"/' apollo.sh
-          grep -E '^CR_(SELINUX|KSU|CLEAN)="\$' apollo.sh
 
       - name: Run Apollo build
         env:
