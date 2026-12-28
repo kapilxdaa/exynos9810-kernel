@@ -545,6 +545,8 @@ PACK_KERNEL_ZIP()
 	if [ "$CR_TARGET" = "3" ]; then
 		echo " Generating ZIP Package for $zver"
 		mkdir -p "$CR_PRODUCT"
+		mkdir -p "$CR_OUTZIP/floyd"
+		printf "%s\\n" "$CR_SELINUX" > "$CR_OUTZIP/floyd/selinux-mode"
 		sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
 		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
 		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
