@@ -216,7 +216,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
+	printf " %-16s - %s\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -301,7 +301,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
+	printf " %-16s - %s\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -546,7 +546,7 @@ PACK_KERNEL_ZIP()
 		echo " Generating ZIP Package for $zver"
 		mkdir -p "$CR_PRODUCT"
 		mkdir -p "$CR_OUTZIP/floyd"
-		printf "%s\\n" "$CR_SELINUX" > "$CR_OUTZIP/floyd/selinux-mode"
+		printf "%s\n" "$CR_SELINUX" > "$CR_OUTZIP/floyd/selinux-mode"
 		sed -i "s/fkv/$zver/g" "$CR_OUTZIP/META-INF/com/google/android/update-binary"
 		(cd "$CR_OUTZIP" && zip -r "$CR_PRODUCT/$zver.zip" *)
 		sizdz=$(du -k "$CR_PRODUCT/$zver.zip" | cut -f1)
