@@ -1,4 +1,4 @@
-name: Build Exynos9810 Kernel (Clang 20 + SUSFS)
+name: ksu-susfs2.4.0
 
 on:
   workflow_dispatch:
