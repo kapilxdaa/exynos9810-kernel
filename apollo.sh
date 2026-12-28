@@ -82,8 +82,8 @@ CR_CONFIG_SPLIT=NULL
 CR_CONFIG_APOLLO=apollo_defconfig
 CR_CONFIG_INTL=eur_defconfig
 
-# Fixed Build Settings (Enforcing + KernelSU Always Enabled)
-CR_SELINUX="2"
+# Build settings (SELinux mode: 1=Permissive, 2=Enforcing)
+CR_SELINUX="${CR_SELINUX:-2}"
 CR_KSU="y"
 CR_MKZIP="n"
 SUSFS_DETECTED="n"
@@ -216,7 +216,7 @@ BUILD_OPTIONS()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
+	printf " %-16s - %s\\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -248,7 +248,7 @@ BUILD_GENERATE_CONFIG()
 	echo " Apollo	- $CR_CONFIG_APOLLO "
 	cat "$CR_DEFCONFIG/$CR_CONFIG_APOLLO" >> "$CR_DEFCONFIG/tmp_defconfig"
 
-	echo " Building SELinux Enforcing Kernel"
+	echo " Configuring SELinux mode: $([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 
 	echo " Building KernelSU"
 	if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
@@ -261,6 +261,7 @@ BUILD_GENERATE_CONFIG()
 		git -C "$CR_DIR/KernelSU-Next" apply --check "$CR_KSU_PATCH" || exit 1
 		git -C "$CR_DIR/KernelSU-Next" apply "$CR_KSU_PATCH" || exit 1
 	fi
+	echo "CONFIG_SECURITY_SELINUX_DEVELOP=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	echo "CONFIG_KSU_MANUAL_HOOK=y" >> "$CR_DEFCONFIG/tmp_defconfig"
 	CR_IMAGE_NAME=$CR_IMAGE_NAME-KSU
@@ -300,7 +301,7 @@ BUILD_OUT()
 	printf " %-16s - %s\n" "Device" "$CR_VARIANT"
 	printf " %-16s - %s\n" "Compiler" "$CR_COMPILER_ARG"
 	printf " %-16s - %s\n" "Env" "$ENV_TYPE"
-	printf " %-16s - %s\n" "SELinux" "Enforcing"
+	printf " %-16s - %s\\n" "SELinux" "$([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 	printf " %-16s - %s (%s)\n" "KernelSU Version" "${KSU_GIT_TAG:-$CR_KSU_TAG}" "${KSU_VERSION:-$KSU_VERSION_OVERRIDE}"
 	if [ "$SUSFS_DETECTED" = "y" ]; then
 		printf " %-16s - %s\n" "SUSFS Version" "${SUSFS_VERSION:-Enabled}"
@@ -363,6 +364,19 @@ PACK_BOOT_IMG()
 	cp -rf "$CR_RAMDISK"/* "$CR_AIK"
 	mv "$CR_KERNEL" "$CR_AIK/split_img/boot.img-zImage"
 	mv "$CR_DTB" "$CR_AIK/split_img/boot.img-dtb"
+	# Add an explicit kernel SELinux boot argument to the repacked boot image.
+	local selinux_arg="enforcing=1"
+	local androidboot_selinux="enforcing"
+	if [ "$CR_SELINUX" = "1" ]; then
+		selinux_arg="enforcing=0"
+		androidboot_selinux="permissive"
+	fi
+	if [ ! -f "$CR_AIK/split_img/boot.img-cmdline" ]; then
+		echo "ERROR: Boot cmdline metadata is missing; cannot apply SELinux mode."
+		exit 1
+	fi
+	sed -i -E 's/(^| )enforcing=[01]//g; s/(^| )androidboot.selinux=(permissive|enforcing)//g' "$CR_AIK/split_img/boot.img-cmdline"
+	printf ' %s androidboot.selinux=%s' "$selinux_arg" "$androidboot_selinux" >> "$CR_AIK/split_img/boot.img-cmdline"
 	"$CR_AIK/repackimg.sh"
 	if [ ! -e "$CR_AIK/image-new.img" ]; then
 		echo "Boot Image Failed to pack"
@@ -425,7 +439,7 @@ BUILD()
 BUILD_ALL()
 {
 	echo "----------------------------------------------"
-	echo " Compiling ALL International targets (Enforcing + KernelSU)"
+	echo " Compiling ALL International targets ($([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing) + KernelSU)"
 	CR_MKZIP="y"
 
 	CR_TARGET=1
@@ -450,13 +464,13 @@ BUILD_DEBUG()
 	echo "----------------------------------------------"
 	echo " DEBUG : Debug build initiated "
 	CR_TARGET=2
-	CR_SELINUX="2"
+	CR_SELINUX="${CR_SELINUX:-2}"
 	CR_KSU="y"
 	CR_CLEAN="n"
 	CR_MKZIP="n"
 	echo " DEBUG : Variant  : $CR_VARIANT_G965F"
 	echo " DEBUG : Compiler : Google Clang 20.0.0-r547379"
-	echo " DEBUG : SELinux  : Enforcing"
+	echo " DEBUG : SELinux  : $([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing)"
 	echo " DEBUG : KernelSU : Enabled"
 	echo " DEBUG : Clean    : $CR_CLEAN"
 	echo "----------------------------------------------"
@@ -547,7 +561,7 @@ PACK_KERNEL_ZIP()
 [ -t 1 ] && clear
 echo "----------------------------------------------"
 echo "$CR_NAME $CR_VERSION Build Script by @kapilxda"
-echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: Enforcing | Root: KernelSU"
+echo "Compiler: Google Clang 20.0.0-r547379 | SELinux: $([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing) | Root: KernelSU"
 
 if [ "$1" = "-d" ]; then
 	BUILD_DEBUG
@@ -557,7 +571,8 @@ fi
 if [ "$GITHUB_ACTIONS" = "true" ] || [ "$CI" = "true" ]; then
 	CR_TARGET=${CR_TARGET:-$DEFAULT_TARGET}
 	CR_CLEAN=${CR_CLEAN:-$DEFAULT_CLEAN}
-	echo "CI Mode Detected | Target: $CR_TARGET | Clean: $CR_CLEAN"
+	CR_SELINUX=${CR_SELINUX:-2}
+	echo "CI Mode Detected | Target: $CR_TARGET | SELinux: $([ "$CR_SELINUX" = "1" ] && echo Permissive || echo Enforcing) | Clean: $CR_CLEAN"
 	echo "----------------------------------------------"
 else
 	echo ""
@@ -578,6 +593,7 @@ else
 	fi
 
 	echo " "
+	read -p "SELinux mode (1=Permissive, 2=Enforcing) > " CR_SELINUX
 	read -p "Clean Builds? (y/n) > " CR_CLEAN
 	echo " "
 fi
@@ -590,6 +606,11 @@ fi
 
 if ! [[ "$CR_CLEAN" =~ ^[yYnN]$ ]]; then
 	CR_CLEAN=$DEFAULT_CLEAN
+fi
+
+if ! [[ "$CR_SELINUX" =~ ^[12]$ ]]; then
+	echo "Invalid SELinux mode; defaulting to Enforcing."
+	CR_SELINUX=2
 fi
 
 # Call functions
