@@ -17,19 +17,19 @@ on:
         description: "Select device / build package"
         type: choice
         required: true
-        default: "2"
+        default: "Galaxy S9+"
         options:
-          - "1"
-          - "2"
-          - "3"
-          - "4"
+          - "Galaxy S9"
+          - "Galaxy S9+"
+          - "Galaxy Note 9"
+          - "All Devices"
       selinux:
-        description: "SELinux mode (all builds are Enforcing)"
+        description: "Select SELinux mode"
         type: choice
         required: true
-        default: "2"
+        default: "Enforcing"
         options:
-          - "2"
+          - "Enforcing"
       ksu:
         description: "Enable KernelSU-Next"
         type: choice
@@ -100,8 +100,8 @@ jobs:
           GITHUB_ACTIONS: "true"
           CI_NON_INTERACTIVE: "1"
           CR_TOOLCHAIN_DIR: ${{ github.workspace }}/../compiler
-          CR_TARGET: ${{ inputs.target || '2' }}
-          CR_SELINUX: ${{ inputs.selinux || '2' }}
+          CR_TARGET: ${{ inputs.target == 'Galaxy S9' && '1' || inputs.target == 'Galaxy S9+' && '2' || inputs.target == 'Galaxy Note 9' && '3' || '4' }}
+          CR_SELINUX: ${{ inputs.selinux == 'Enforcing' && '2' || '2' }}
           CR_KSU: ${{ inputs.ksu || 'y' }}
           CR_CLEAN: ${{ inputs.clean || 'y' }}
         run: |
@@ -116,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.target == '4' && format('DS-ACK-V1.16-{0}-KernelSU-SUSFS-R{1}', steps.build-date.outputs.date, github.run_number) || format('DS-ACK-V1.16-G965F-{0}-KSU-SUSFS-R{1}', steps.build-date.outputs.date, github.run_number) }}
+          name: ${{ inputs.target == 'All Devices' && format('DS-ACK-V1.16-{0}-KernelSU-SUSFS-R{1}', steps.build-date.outputs.date, github.run_number) || format('DS-ACK-V1.16-{0}-{1}-KSU-SUSFS-R{2}', inputs.target == 'Galaxy S9' && 'G960F' || inputs.target == 'Galaxy S9+' && 'G965F' || 'N960F', steps.build-date.outputs.date, github.run_number) }}
           path: |
             Apollo/Product/*.img
             Apollo/Product/*.zip
