@@ -30,6 +30,7 @@ on:
         default: "Enforcing"
         options:
           - "Enforcing"
+          - "Permissive"
       ksu:
         description: "Enable KernelSU-Next"
         type: choice
@@ -101,7 +102,7 @@ jobs:
           CI_NON_INTERACTIVE: "1"
           CR_TOOLCHAIN_DIR: ${{ github.workspace }}/../compiler
           CR_TARGET: ${{ inputs.target == 'Galaxy S9' && '1' || inputs.target == 'Galaxy S9+' && '2' || inputs.target == 'Galaxy Note 9' && '3' || '4' }}
-          CR_SELINUX: ${{ inputs.selinux == 'Enforcing' && '2' || '2' }}
+          CR_SELINUX: ${{ inputs.selinux == 'Permissive' && '1' || '2' }}
           CR_KSU: ${{ inputs.ksu || 'y' }}
           CR_CLEAN: ${{ inputs.clean || 'y' }}
         run: |
