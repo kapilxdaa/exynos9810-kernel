@@ -4,6 +4,7 @@
 # For Exynos9810
 # Forked from Exynos8890 Script
 # Coded by AnanJaser1211 @ 2019-2022
+# modded by kapilxda
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -52,10 +53,12 @@ CR_DATE=$(date +%d.%m.%Y)
 # General init
 export KSU_MANUAL_HOOK=y
 export CONFIG_KSU_MANUAL_HOOK=y
-# KernelSU-Next: legacy branch pinned to b933b1f7 (v3.4.2 + Linux 4.9 backports)
-CR_KSU_PIN=b933b1f728116a456fbebf27b6a8772a640cdf23
+# KernelSU-Next with SUSFS driver support (sidex15, branch legacy-susfs-v2)
+CR_KSU_URL=https://github.com/sidex15/KernelSU-Next
+CR_KSU_PIN=d999a2aff11575c6e2f520129ecffb7c6058fb02
 CR_KSU_TAG=v3.4.2
 CR_KSU_PATCH=$CR_DIR/patches/kernelsu-next-v3.4.2-exynos9810.patch
+CR_SUSFS_FIX=$CR_DIR/patches/susfs-namespace-fix.patch
 export KSU_VERSION_TAG_OVERRIDE=$CR_KSU_TAG
 export KSU_VERSION_OVERRIDE=33355
 export ANDROID_MAJOR_VERSION=$CR_ANDROID
@@ -248,8 +251,12 @@ BUILD_GENERATE_CONFIG()
       exit 1
     fi
     if [ "$(git -C "$CR_DIR/KernelSU-Next" rev-parse HEAD 2>/dev/null)" != "$CR_KSU_PIN" ]; then
-      echo " KernelSU-Next must be at $CR_KSU_PIN (git submodule update --init)"
-      exit 1
+      [ -e "$CR_DIR/KernelSU-Next/.git" ] || { echo "Run: git submodule update --init"; exit 1; }
+      git -C "$CR_DIR/KernelSU-Next" fetch --depth=1 "$CR_KSU_URL" "$CR_KSU_PIN" || exit 1
+      git -C "$CR_DIR/KernelSU-Next" checkout -qf "$CR_KSU_PIN" || exit 1
+    fi
+    if ! git -C "$CR_DIR" apply --reverse --check "$CR_SUSFS_FIX" 2>/dev/null; then
+      git -C "$CR_DIR" apply "$CR_SUSFS_FIX" || exit 1
     fi
     if git -C "$CR_DIR/KernelSU-Next" apply --reverse --check "$CR_KSU_PATCH" 2>/dev/null; then
       echo " KernelSU-Next 4.9 patch already applied"
